@@ -2,8 +2,6 @@ name: Test widget on emulator
 
 on:
   workflow_dispatch:
-  push:
-    branches: [stop-widget]
 
 permissions:
   contents: read
