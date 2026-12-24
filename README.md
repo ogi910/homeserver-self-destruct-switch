@@ -5,6 +5,8 @@ VPN接続、SSHでの停止コマンド送信、VPN切断を1つのボタンで�
 
 - 追加したコード: `app/src/main/java/kittoku/osc/remote/`
 - APK: GitHub Actionsの「Build APK」の実行結果からダウンロード
+- ウィジェット: 蓋を上にスワイプして開き、赤いボタンを押すと停止。液晶風の表示に進み具合が出ます
+- ウィジェットの自動テスト: GitHub Actionsの「Test widget on emulator」を手動で実行
 - 使い方: アプリのメニュー「リモート停止」で鍵を作り、表示された行をサーバの`authorized_keys`に登録
 
 以下は元のREADMEです。

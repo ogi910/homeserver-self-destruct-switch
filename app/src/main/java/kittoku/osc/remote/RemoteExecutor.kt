@@ -139,6 +139,11 @@ internal class RemoteExecutor(
 
         try {
             socket.connect(InetSocketAddress(network.getByName(settings.host), settings.port!!), CONNECT_TIMEOUT)
+
+            // For a moment after the VPN is established, a connection can still go out of another network.
+            val addresses = manager.getLinkProperties(network)?.linkAddresses.orEmpty().map { it.address }
+            if (socket.localAddress !in addresses) throw IOException("VPNの経路が準備できていません")
+
             socket
         } catch (e: IOException) {
             socket.close()
