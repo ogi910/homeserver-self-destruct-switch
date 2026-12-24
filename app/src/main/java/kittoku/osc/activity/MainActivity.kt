@@ -36,6 +36,7 @@ import kittoku.osc.preference.custom.OscPreference
 import kittoku.osc.preference.deserializeProfile
 import kittoku.osc.preference.importProfile
 import kittoku.osc.preference.serializeProfile
+import kittoku.osc.remote.RemoteActivity
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 
@@ -156,6 +157,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.remote_stop -> startActivity(Intent(this, RemoteActivity::class.java))
+
             R.id.load_profile -> {
                 profileLauncher.launch(Intent(this, BlankActivity::class.java).putExtra(
                     EXTRA_KEY_TYPE,

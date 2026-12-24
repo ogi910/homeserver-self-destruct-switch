@@ -1,3 +1,5 @@
 <resources>
-    <string name="app_name">Open SSTP Client</string>
+    <string name="app_name">OSC Remote Stop</string>
+    <string name="remote_stop">サーバを停止</string>
+    <string name="remote_test">停止テスト</string>
 </resources>

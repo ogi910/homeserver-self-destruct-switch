@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- targetPackage must be the same as applicationId in app/build.gradle -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="remote_stop"
+        android:enabled="true"
+        android:icon="@drawable/ic_baseline_close_24"
+        android:shortcutShortLabel="@string/remote_stop">
+        <intent
+            android:action="kittoku.osc.remote.STOP"
+            android:targetPackage="local.osc.remotestop"
+            android:targetClass="kittoku.osc.remote.RemoteActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="remote_test"
+        android:enabled="true"
+        android:icon="@drawable/ic_baseline_close_24"
+        android:shortcutShortLabel="@string/remote_test">
+        <intent
+            android:action="kittoku.osc.remote.TEST"
+            android:targetPackage="local.osc.remotestop"
+            android:targetClass="kittoku.osc.remote.RemoteActivity" />
+    </shortcut>
+</shortcuts>
