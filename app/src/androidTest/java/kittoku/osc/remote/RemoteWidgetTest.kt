@@ -50,6 +50,7 @@ class RemoteWidgetTest {
                 context.packageName, Manifest.permission.POST_NOTIFICATIONS
             )
         }
+        shell("settings put global hide_error_dialogs 1")
         shell("appwidget grantbind --package ${context.packageName} --user 0")
 
         activity = instrumentation.startActivitySync(
@@ -97,6 +98,11 @@ class RemoteWidgetTest {
 
     private fun status() = view.findViewById<TextView>(R.id.remote_widget_status)?.text?.toString()
 
+    private fun describeList() = list()?.let {
+        "list=${it.width}x${it.height} count=${it.adapter?.count} children=${it.childCount} " +
+                "first=${it.firstVisiblePosition} top=${it.getChildAt(0)?.top} height=${it.getChildAt(0)?.height}"
+    }
+
     private fun <T> onMain(block: () -> T): T {
         var result: T? = null
         instrumentation.runOnMainSync { result = block() }
@@ -111,7 +117,7 @@ class RemoteWidgetTest {
             Thread.sleep(100)
         }
         shot("0_timeout")
-        throw AssertionError("Timed out: waiting for $what, status=${onMain { status() }}")
+        throw AssertionError("Timed out: waiting for $what, status=${onMain { status() }}, ${onMain { describeList() }}")
     }
 
     /** Position in the button panel, where (0, 0) is its center and 1 is its half height. */

@@ -40,10 +40,20 @@ internal class RemoteWidget : AppWidgetProvider() {
 
             val views = RemoteViews(context.packageName, R.layout.remote_widget)
 
-            val adapter = Intent(context, RemoteWidgetService::class.java)
-                .setData(Uri.parse("widget://$id"))
-            @Suppress("DEPRECATION")
-            views.setRemoteAdapter(R.id.remote_widget_cover, adapter)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val rows = RemoteViews.RemoteCollectionItems.Builder()
+                    .setHasStableIds(true)
+                    .setViewTypeCount(ROW_COUNT)
+                for (row in 0 until ROW_COUNT) rows.addItem(row.toLong(), createRow(context.packageName, row))
+
+                views.setRemoteAdapter(R.id.remote_widget_cover, rows.build())
+            } else {
+                @Suppress("DEPRECATION")
+                views.setRemoteAdapter(
+                    R.id.remote_widget_cover,
+                    Intent(context, RemoteWidgetService::class.java).setData(Uri.parse("widget://$id"))
+                )
+            }
 
             val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
             views.setPendingIntentTemplate(
@@ -69,6 +79,16 @@ internal class RemoteWidget : AppWidgetProvider() {
             setStatus(context, views)
 
             return views
+        }
+
+        internal const val ROW_COUNT = 2
+
+        internal fun createRow(packageName: String, row: Int): RemoteViews {
+            if (row == 0) return RemoteViews(packageName, R.layout.remote_widget_cover)
+
+            return RemoteViews(packageName, R.layout.remote_widget_opened).also {
+                it.setOnClickFillInIntent(R.id.remote_widget_press, Intent())
+            }
         }
 
         private fun setStatus(context: Context, views: RemoteViews) {
@@ -121,6 +141,7 @@ internal class RemoteWidget : AppWidgetProvider() {
     }
 }
 
+/** Supplies the rows before Android 12. */
 internal class RemoteWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Factory(packageName)
 
@@ -128,19 +149,13 @@ internal class RemoteWidgetService : RemoteViewsService() {
         override fun onCreate() { }
         override fun onDataSetChanged() { }
         override fun onDestroy() { }
-        override fun getCount() = 2
-        override fun getViewTypeCount() = 2
+        override fun getCount() = RemoteWidget.ROW_COUNT
+        override fun getViewTypeCount() = RemoteWidget.ROW_COUNT
         override fun getItemId(position: Int) = position.toLong()
         override fun hasStableIds() = true
 
         override fun getLoadingView() = RemoteViews(packageName, R.layout.remote_widget_cover)
 
-        override fun getViewAt(position: Int): RemoteViews {
-            if (position == 0) return RemoteViews(packageName, R.layout.remote_widget_cover)
-
-            return RemoteViews(packageName, R.layout.remote_widget_opened).also {
-                it.setOnClickFillInIntent(R.id.remote_widget_press, Intent())
-            }
-        }
+        override fun getViewAt(position: Int) = RemoteWidget.createRow(packageName, position)
     }
 }
