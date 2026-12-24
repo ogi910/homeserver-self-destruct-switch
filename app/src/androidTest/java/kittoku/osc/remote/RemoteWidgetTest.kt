@@ -64,7 +64,8 @@ class RemoteWidgetTest {
         assertTrue(manager.bindAppWidgetIdIfAllowed(id, provider))
 
         instrumentation.runOnMainSync {
-            view = host.createView(activity, id, manager.getAppWidgetInfo(id))
+            // Not the activity, whose AppCompat inflater replaces views unlike a launcher
+            view = host.createView(context.applicationContext, id, manager.getAppWidgetInfo(id))
             val density = activity.resources.displayMetrics.density
             val frame = FrameLayout(activity)
             frame.setBackgroundColor(0xFF4A5A6A.toInt())
