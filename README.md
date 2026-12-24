@@ -1,3 +1,16 @@
+# homeserver-self-destruct-switch
+
+VPN接続、SSHでの停止コマンド送信、VPN切断を1つのボタンで行うAndroidアプリです。
+[Open SSTP Client](https://github.com/kittoku/Open-SSTP-Client) v1.10.3（MIT License）を改造した非公式の個人用ビルドで、元の作者とは関係ありません。
+
+- 追加したコード: `app/src/main/java/kittoku/osc/remote/`
+- APK: GitHub Actionsの「Build APK」の実行結果からダウンロード
+- 使い方: アプリのメニュー「リモート停止」で鍵を作り、表示された行をサーバの`authorized_keys`に登録
+
+以下は元のREADMEです。
+
+---
+
 # Open SSTP Client for Android <img src="https://github.com/kittoku/Open-SSTP-Client/raw/main/images/icon.png" height="40">
 This is an open-sourced Secure Socket Tunneling Protocol (MS-SSTP) client for Android, developed for accessing to 
 [VPN Azure Cloud](https://www.vpnazure.net/) (or [SoftEther VPN Server](https://www.softether.org/)). 
