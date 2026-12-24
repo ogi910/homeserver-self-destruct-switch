@@ -1,0 +1,27 @@
+# Runs the widget tests and prints the screenshots to the log as text.
+sh ./gradlew --no-daemon connectedDebugAndroidTest
+result=$?
+
+mkdir -p shots
+adb pull /data/local/tmp/ shots >/dev/null 2>&1
+pip install --quiet --break-system-packages pillow 2>/dev/null
+python3 - <<'PY'
+import base64, glob, io, os
+from PIL import Image
+for path in sorted(glob.glob('shots/**/widget_*.png', recursive=True)):
+    image = Image.open(path).convert('RGB')
+    w, h = image.size
+    image = image.crop((w // 5, h // 2 - w * 2 // 5, w * 4 // 5, h // 2 + w * 2 // 5))
+    image.thumbnail((400, 540))
+    data = io.BytesIO()
+    image.save(data, 'JPEG', quality=80)
+    print('SHOT', os.path.basename(path), base64.b64encode(data.getvalue()).decode())
+PY
+python3 - <<'PY'
+import glob, xml.etree.ElementTree as E
+for path in glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursive=True):
+    for case in E.parse(path).iter('testcase'):
+        bad = case.find('failure')
+        print('CASE', case.get('name'), 'ok' if bad is None else 'FAILED ' + (bad.text or '')[:600])
+PY
+exit $result

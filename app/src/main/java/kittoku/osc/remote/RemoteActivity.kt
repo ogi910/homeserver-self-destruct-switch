@@ -5,9 +5,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.SharedPreferences
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Bundle
 import android.text.InputType
@@ -24,49 +21,23 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.preference.PreferenceManager
-import kittoku.osc.preference.OscPrefKey
-import kittoku.osc.preference.accessor.getBooleanPrefValue
 import kittoku.osc.preference.checkPreferences
-import kittoku.osc.service.ACTION_VPN_CONNECT
-import kittoku.osc.service.ACTION_VPN_DISCONNECT
-import kittoku.osc.service.SstpVpnService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import java.net.InetSocketAddress
-import java.net.Socket
 import kotlin.coroutines.resume
 
 
 private const val ACTION_REMOTE_TEST = "kittoku.osc.remote.TEST"
 private const val ACTION_REMOTE_STOP = "kittoku.osc.remote.STOP"
 
-private const val PREF_HOST = "REMOTE_HOST"
-private const val PREF_PORT = "REMOTE_PORT"
-private const val PREF_USER = "REMOTE_USER"
-private const val PREF_HOST_KEY = "REMOTE_HOST_KEY"
-private const val PREF_PUBLIC_KEY = "REMOTE_PUBLIC_KEY"
-private const val PREF_SKIP_CONFIRMATION = "REMOTE_SKIP_CONFIRMATION"
-
-private const val REACH_TIMEOUT = 40_000L
-private const val STOP_TIMEOUT = 8_000L
-private const val CONNECT_TIMEOUT = 3_000
-private const val POLLING_INTERVAL = 300L
-
-private class RemoteException(message: String) : Exception(message)
-
 /** Not exported: only this app and its launcher shortcuts can start it. */
 class RemoteActivity : AppCompatActivity() {
+    private lateinit var settings: RemoteSettings
     private lateinit var prefs: SharedPreferences
     private lateinit var hostText: EditText
     private lateinit var portText: EditText
@@ -91,14 +62,12 @@ class RemoteActivity : AppCompatActivity() {
         }
     }
 
-    private val privateKeyFile: File
-        get() = File(noBackupFilesDir, "remote_ssh_key") // never goes to cloud backups
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         title = "リモート停止"
-        prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        settings = RemoteSettings(this)
+        prefs = settings.prefs
         setContentView(createView())
 
         if (savedInstanceState == null) handleShortcut(intent)
@@ -177,14 +146,23 @@ class RemoteActivity : AppCompatActivity() {
 
         val textType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         hostText = addField("サーバのLAN内IPアドレス", PREF_HOST, "", textType)
-        portText = addField("SSHポート", PREF_PORT, "22", InputType.TYPE_CLASS_NUMBER)
-        userText = addField("SSHユーザー", PREF_USER, "root", textType)
+        portText = addField("SSHポート", PREF_PORT, DEFAULT_PORT, InputType.TYPE_CLASS_NUMBER)
+        userText = addField("SSHユーザー", PREF_USER, DEFAULT_USER, textType)
 
         add(CheckBox(this).also {
             it.text = "停止前の確認を省略（1タップで停止）"
             it.isChecked = prefs.getBoolean(PREF_SKIP_CONFIRMATION, false)
             it.setOnCheckedChangeListener { _, isChecked ->
                 prefs.edit().putBoolean(PREF_SKIP_CONFIRMATION, isChecked).apply()
+            }
+        })
+
+        add(CheckBox(this).also {
+            it.text = "ウィジェットをテスト動作にする（wall testを送り、停止しない）"
+            it.isChecked = settings.isWidgetTestMode
+            it.setOnCheckedChangeListener { _, isChecked ->
+                prefs.edit().putBoolean(PREF_WIDGET_TEST_MODE, isChecked).apply()
+                RemoteWidget.showStandby(this)
             }
         })
 
@@ -225,7 +203,7 @@ class RemoteActivity : AppCompatActivity() {
         val port = portText.text.toString().trim()
 
         prefs.edit().also {
-            if (host != prefs.getString(PREF_HOST, "") || port != prefs.getString(PREF_PORT, "22")) {
+            if (host != prefs.getString(PREF_HOST, "") || port != prefs.getString(PREF_PORT, DEFAULT_PORT)) {
                 it.remove(PREF_HOST_KEY)
             }
 
@@ -252,10 +230,10 @@ class RemoteActivity : AppCompatActivity() {
 
     private fun loadPublicKey(): String {
         val saved = prefs.getString(PREF_PUBLIC_KEY, null)
-        if (saved != null && privateKeyFile.exists()) return saved
+        if (saved != null && settings.privateKeyFile.exists()) return saved
 
         return generateSshKey("osc-remote").let {
-            privateKeyFile.writeBytes(it.privateKey)
+            settings.privateKeyFile.writeBytes(it.privateKey)
             prefs.edit().putString(PREF_PUBLIC_KEY, it.publicKey).apply()
             it.publicKey
         }
@@ -289,12 +267,11 @@ class RemoteActivity : AppCompatActivity() {
             return
         }
 
-        val port = prefs.getString(PREF_PORT, "22")!!.toIntOrNull()
         val problem = when {
-            prefs.getString(PREF_HOST, "").isNullOrEmpty() -> "サーバのIPアドレスを入力してください"
-            port == null || port !in 1..65535 -> "SSHポートが正しくありません"
-            prefs.getString(PREF_USER, "root").isNullOrEmpty() -> "SSHユーザーを入力してください"
-            !privateKeyFile.exists() -> "先に「サーバ登録用の行をコピー」で鍵を作り、サーバに登録してください"
+            settings.host.isEmpty() -> "サーバのIPアドレスを入力してください"
+            settings.port == null -> "SSHポートが正しくありません"
+            settings.user.isEmpty() -> "SSHユーザーを入力してください"
+            !settings.privateKeyFile.exists() -> "先に「サーバ登録用の行をコピー」で鍵を作り、サーバに登録してください"
             else -> null
         }
         if (problem != null) {
@@ -313,115 +290,35 @@ class RemoteActivity : AppCompatActivity() {
 
     private fun launchCommand(command: RemoteCommand) {
         if (isRunning) return
+        if (!RemoteExecutor.tryAcquire()) {
+            show("ウィジェットからの操作を処理中です")
+            return
+        }
         setRunning(true)
 
+        val executor = RemoteExecutor(applicationContext, ::showStage, ::confirmHostKey)
         scope.launch {
-            val message = try {
-                execute(command)
+            try {
+                show(executor.execute(command) { describe(command, it) })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: RemoteException) {
-                "失敗: ${e.message}"
+                show("失敗: ${e.message}")
             } catch (e: Exception) {
-                "失敗: $e"
-            }
-
-            show(message)
-            setRunning(false)
-        }
-    }
-
-    private suspend fun execute(command: RemoteCommand): String {
-        val isVpnReused = isRootStateOn() && findVpn() != null
-
-        try {
-            if (!isVpnReused) {
-                show("VPNに接続しています…")
-                stopVpn() // also clears a half-open or stale state
-                startService(ACTION_VPN_CONNECT)
-            }
-
-            return describe(command, send(command))
-        } finally {
-            if (!isVpnReused) {
-                withContext(NonCancellable) { stopVpn() }
+                show("失敗: $e")
+            } finally {
+                RemoteExecutor.release()
+                setRunning(false)
             }
         }
     }
 
-    private suspend fun send(command: RemoteCommand): SshResult {
-        val first = sendOnce(command)
-        if (first !is SshResult.HostKeyRejected) return first
-
-        // Nothing has been sent at this point, so sending again is safe.
-        if (first.isChanged) return first
-        if (!confirmHostKey(first.fingerprint)) return SshResult.NotSent("ホスト鍵が承認されませんでした")
-        prefs.edit().putString(PREF_HOST_KEY, first.hostKey).apply()
-
-        return sendOnce(command)
-    }
-
-    private suspend fun sendOnce(command: RemoteCommand): SshResult {
-        val socket = connectSocket()
-        show("コマンドを送信しています…")
-
-        return withContext(Dispatchers.IO) {
-            runSshCommand(
-                socket,
-                prefs.getString(PREF_USER, "root")!!,
-                privateKeyFile.readBytes(),
-                prefs.getString(PREF_HOST_KEY, null),
-                command.request,
-            )
-        }
-    }
-
-    /** Waits until the SSH port answers through the VPN. Never uses another network. */
-    private suspend fun connectSocket(): Socket {
-        val host = prefs.getString(PREF_HOST, "")!!
-        val port = prefs.getString(PREF_PORT, "22")!!.toInt()
-        val deadline = System.nanoTime() + REACH_TIMEOUT * 1_000_000
-        var hasStarted = false
-        var lastError = "VPNが確立しませんでした"
-
-        while (System.nanoTime() < deadline) {
-            if (isRootStateOn()) {
-                hasStarted = true
-            } else if (hasStarted) {
-                throw RemoteException("VPNに接続できませんでした。通知のエラーを確認してください")
-            }
-
-            val network = findVpn()
-            if (network != null) {
-                show("サーバの応答を待っています…")
-
-                val socket = withContext(Dispatchers.IO) {
-                    try {
-                        openSocket(network, host, port)
-                    } catch (e: IOException) {
-                        lastError = "サーバに届きません（${e.message}）"
-                        null
-                    }
-                }
-                if (socket != null) return socket
-            }
-
-            delay(POLLING_INTERVAL)
-        }
-
-        throw RemoteException(lastError)
-    }
-
-    private fun openSocket(network: Network, host: String, port: Int): Socket {
-        val socket = network.socketFactory.createSocket()
-
-        try {
-            socket.connect(InetSocketAddress(network.getByName(host), port), CONNECT_TIMEOUT)
-            return socket
-        } catch (e: IOException) {
-            socket.close()
-            throw e
-        }
+    private fun showStage(stage: RemoteStage) {
+        show(when (stage) {
+            RemoteStage.CONNECTING_VPN -> "VPNに接続しています…"
+            RemoteStage.WAITING_SERVER -> "サーバの応答を待っています…"
+            RemoteStage.SENDING -> "コマンドを送信しています…"
+        })
     }
 
     private suspend fun confirmHostKey(fingerprint: String): Boolean {
@@ -450,50 +347,15 @@ class RemoteActivity : AppCompatActivity() {
                 }
             }
 
-            is SshResult.HostKeyRejected ->
+            is SshResult.HostKeyRejected -> if (result.isChanged) {
                 "中止: ホスト鍵が登録時と異なります。別の機器に接続している可能性があります\n${result.fingerprint}"
+            } else {
+                "中止: ホスト鍵が承認されませんでした"
+            }
 
             is SshResult.NotSent -> "失敗: 送信していません（${result.reason}）"
 
             is SshResult.Unknown -> "結果不明: 送信しましたが応答を確認できません。サーバの状態を確認してください（${result.reason}）"
-        }
-    }
-
-    // ---- VPN ----
-
-    private fun isRootStateOn() = getBooleanPrefValue(OscPrefKey.ROOT_STATE, prefs)
-
-    @Suppress("DEPRECATION")
-    private fun findVpn(): Network? {
-        val manager = getSystemService(ConnectivityManager::class.java)
-
-        return manager.allNetworks.firstOrNull {
-            manager.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
-        }
-    }
-
-    private fun startService(action: String) {
-        val intent = Intent(this, SstpVpnService::class.java).setAction(action)
-
-        if (action == ACTION_VPN_CONNECT) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
-        }
-    }
-
-    private suspend fun stopVpn() {
-        if (!isRootStateOn()) return
-
-        try {
-            startService(ACTION_VPN_DISCONNECT)
-        } catch (_: IllegalStateException) {
-            return // the app went to the background; the notification can still disconnect
-        }
-
-        val deadline = System.nanoTime() + STOP_TIMEOUT * 1_000_000
-        while (isRootStateOn() && System.nanoTime() < deadline) {
-            delay(POLLING_INTERVAL)
         }
     }
 }
