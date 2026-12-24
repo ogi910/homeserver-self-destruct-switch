@@ -19,6 +19,20 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
+    signingConfigs {
+        debug {
+            // GitHub Actions gives the fixed key, so that a new APK can update the installed one
+            def fixedKey = System.getenv("SIGNING_KEY_FILE")
+            if (fixedKey) {
+                storeFile file(fixedKey)
+                storeType "PKCS12"
+                storePassword System.getenv("SIGNING_KEY_PASSWORD")
+                keyAlias "remotestop"
+                keyPassword System.getenv("SIGNING_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false

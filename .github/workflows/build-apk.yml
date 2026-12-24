@@ -21,8 +21,21 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Build debug APK
-        run: sh ./gradlew --no-daemon assembleDebug
+      - name: Build APK
+        env:
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -f signing/remotestop.p12 ] && [ -n "$SIGNING_KEY_PASSWORD" ]; then
+            export SIGNING_KEY_FILE="$PWD/signing/remotestop.p12"
+          else
+            echo "::warning::The signing key is not ready. This APK cannot update an installed one."
+          fi
+          sh ./gradlew --no-daemon assembleDebug
+
+      - name: Show the signer
+        run: |
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$signer" verify --print-certs app/build/outputs/apk/debug/*.apk | grep SHA-256 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
