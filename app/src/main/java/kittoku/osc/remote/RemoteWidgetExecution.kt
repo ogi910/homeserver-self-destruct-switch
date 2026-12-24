@@ -9,6 +9,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
 import android.text.format.DateFormat
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import kittoku.osc.R
 import kittoku.osc.preference.checkPreferences
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 import java.util.Date
 
 
+private const val TAG = "RemoteStop"
 private const val CHANNEL = "REMOTE_STOP"
 private const val NOTIFICATION_ID = 10
 private const val WAKE_LOCK_TIMEOUT = 6 * 60_000L
@@ -59,9 +61,10 @@ internal class RemoteWidgetExecution : Service() {
             try {
                 status = execute(command)
             } catch (e: RemoteException) {
+                Log.w(TAG, "Failed: ${e.message}")
                 status = if (e.failure == RemoteFailure.VPN) "vpn failed" else "server no reply"
-            } catch (_: Exception) {
-                // keep "error"
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed", e) // the status remains "error"
             } finally {
                 if (wakeLock.isHeld) wakeLock.release()
                 isWorking = false
@@ -113,8 +116,8 @@ internal class RemoteWidgetExecution : Service() {
                 }
 
                 is SshResult.HostKeyRejected -> "host key changed!"
-                is SshResult.NotSent -> "login failed"
-                is SshResult.Unknown -> "result unknown"
+                is SshResult.NotSent -> "login failed".also { Log.w(TAG, "Not sent: ${result.reason}") }
+                is SshResult.Unknown -> "result unknown".also { Log.w(TAG, "Unknown: ${result.reason}") }
             }
         }
     }

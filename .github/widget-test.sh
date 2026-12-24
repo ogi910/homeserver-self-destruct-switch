@@ -3,7 +3,9 @@ bash .github/e2e-servers.sh || exit 1
 sh ./gradlew --no-daemon connectedDebugAndroidTest
 result=$?
 
-adb logcat -d | grep -E 'AppWidget|RemoteViews|AndroidRuntime|ForegroundService|RECORD' | tail -60
+adb logcat -d | grep -E 'AppWidget|RemoteViews|AndroidRuntime|ForegroundService|RECORD|RemoteStop' | tail -60
+
+sudo journalctl -u ssh --no-pager | tail -15
 
 mkdir -p shots
 adb pull /data/local/tmp/ shots >/dev/null 2>&1
