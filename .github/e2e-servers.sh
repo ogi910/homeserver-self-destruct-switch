@@ -1,0 +1,52 @@
+# Prepares throwaway VPN and SSH servers on the CI machine and registers them in the emulator.
+# The keys and the password below are created here for this run only.
+set -ex
+sudo apt-get update -q >/dev/null
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q softether-vpnserver softether-vpncmd openssh-server >/dev/null
+
+work=$(mktemp -d)
+password=$(openssl rand -hex 12)
+address=$(hostname -I | awk '{print $1}')
+
+# VPN server
+sudo systemctl restart softether-vpnserver || sudo vpnserver start
+sleep 5
+vpn() { sudo vpncmd localhost:5555 /SERVER "$@"; }
+vpn /ADMINHUB:DEFAULT /CMD UserCreate ci /GROUP:none /REALNAME:none /NOTE:none
+vpn /ADMINHUB:DEFAULT /CMD UserPasswordSet ci /PASSWORD:"$password" >/dev/null
+vpn /ADMINHUB:DEFAULT /CMD SecureNatEnable
+vpn /CMD SstpEnable yes || true
+vpn /CMD ServerCertGet /tmp/vpn.crt
+sudo chmod 644 /tmp/vpn.crt
+
+# SSH server, whose "shutdown" only stops the SSH server itself after 58 seconds
+ssh-keygen -q -t ecdsa -m PEM -N '' -f "$work/key"
+printf '#!/bin/sh\nsystemd-run --on-active=58 systemctl stop ssh.socket ssh.service\n' | sudo tee /usr/local/bin/pretend-shutdown >/dev/null
+sudo chmod 755 /usr/local/bin/pretend-shutdown
+sudo install -d -m 700 /root/.ssh
+echo "restrict,command=\"case \\\"\$SSH_ORIGINAL_COMMAND\\\" in 'wall test') exec /usr/bin/wall test;; 'shutdown -h +1') exec /usr/local/bin/pretend-shutdown;; *) echo denied >&2; exit 1;; esac\" $(cat "$work/key.pub")" | sudo tee -a /root/.ssh/authorized_keys >/dev/null
+sudo chmod 600 /root/.ssh/authorized_keys
+sudo ssh-keygen -A
+sudo systemctl restart ssh
+ssh -i "$work/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "root@$address" 'wall test'
+
+# Emulator
+adb root
+sleep 3
+adb wait-for-device
+hash=$(openssl x509 -subject_hash_old -noout -in /tmp/vpn.crt)
+adb shell mkdir -p /data/misc/user/0/cacerts-added
+adb push /tmp/vpn.crt "/data/misc/user/0/cacerts-added/$hash.0"
+adb shell chown -R system:system /data/misc/user/0/cacerts-added
+adb shell chmod 755 /data/misc/user/0/cacerts-added
+adb shell chmod 644 "/data/misc/user/0/cacerts-added/$hash.0"
+set +x
+{
+    echo "key=$(base64 -w0 "$work/key")"
+    echo "vpnUser=ci@DEFAULT"
+    echo "vpnPassword=$password"
+    echo "host=$address"
+    echo "hostKey=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ecdsa_key.pub)"
+} > "$work/e2e.txt"
+adb push "$work/e2e.txt" /data/local/tmp/e2e.txt
+adb shell chmod 644 /data/local/tmp/e2e.txt

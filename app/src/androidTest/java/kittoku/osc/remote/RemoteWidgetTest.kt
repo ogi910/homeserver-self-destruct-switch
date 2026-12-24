@@ -9,7 +9,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.view.Gravity
-import android.view.View
 import android.widget.FrameLayout
 import android.widget.ListView
 import android.widget.TextView
@@ -20,6 +19,7 @@ import kittoku.osc.activity.MainActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,9 +34,9 @@ class RemoteWidgetTest {
     private lateinit var host: AppWidgetHost
     private lateinit var view: AppWidgetHostView
 
-    private fun shell(command: String) {
-        instrumentation.uiAutomation.executeShellCommand(command).also {
-            ParcelFileDescriptor.AutoCloseInputStream(it).readBytes()
+    private fun shell(command: String): String {
+        return instrumentation.uiAutomation.executeShellCommand(command).let {
+            String(ParcelFileDescriptor.AutoCloseInputStream(it).readBytes())
         }
     }
 
@@ -76,7 +76,8 @@ class RemoteWidgetTest {
             activity.setContentView(frame)
             host.startListening()
         }
-        waitFor("the cover to be loaded") { list()?.findViewWithText("▲ OPEN") == true }
+        waitFor("the cover to be loaded") { isClosed() }
+        Thread.sleep(1_000)
     }
 
     @After
@@ -86,12 +87,6 @@ class RemoteWidgetTest {
             activity.finish()
         }
         host.deleteHost()
-    }
-
-    private fun View.findViewWithText(text: String): Boolean {
-        val found = ArrayList<View>()
-        findViewsWithText(found, text, View.FIND_VIEWS_WITH_TEXT)
-        return found.isNotEmpty()
     }
 
     private fun list(): ListView? = view.findViewById(R.id.remote_widget_cover)
@@ -136,9 +131,18 @@ class RemoteWidgetTest {
         shell("input swipe ${start.first} ${start.second} ${end.first} ${end.second} $duration")
     }
 
+    /** A weak swipe may stop halfway, and then another one continues from there. */
+    private fun openCover() {
+        repeat(3) {
+            if (!onMain { isOpen() }) swipe(0.7f, -0.9f, 150)
+            Thread.sleep(1_000)
+        }
+        assertTrue(onMain { describeList() }, onMain { isOpen() })
+    }
+
     private fun isOpen() = list()!!.let { it.lastVisiblePosition == 1 && it.getChildAt(it.childCount - 1).top == 0 }
 
-    private fun isClosed() = list()!!.let { it.firstVisiblePosition == 0 && it.getChildAt(0).top == 0 }
+    private fun isClosed() = list()?.let { it.firstVisiblePosition == 0 && it.getChildAt(0)?.top == 0 } == true
 
     @Test
     fun tapOnClosedCoverDoesNothing() {
@@ -152,8 +156,7 @@ class RemoteWidgetTest {
 
     @Test
     fun swipeOpensAndTapExecutesAndCoverCloses() {
-        swipe(0.7f, -0.9f, 150)
-        waitFor("the cover to open") { isOpen() }
+        openCover()
         Thread.sleep(500)
         shot("2_open")
         assertEquals("standby", onMain { status() })
@@ -176,12 +179,68 @@ class RemoteWidgetTest {
         assertEquals("standby", onMain { status() })
     }
 
+    /** Uses the servers prepared by .github/widget-test.sh. Its "shutdown" only stops the SSH server. */
+    @Test
+    fun wholeProcessWithRealVpnAndSsh() {
+        val setup = shell("cat /data/local/tmp/e2e.txt").lines().filter { '=' in it }
+            .associate { it.substringBefore('=') to it.substringAfter('=') }
+        assumeTrue(setup.isNotEmpty())
+
+        shell("appops set ${context.packageName} ACTIVATE_VPN allow")
+        val settings = RemoteSettings(context)
+        settings.privateKeyFile.writeBytes(java.util.Base64.getDecoder().decode(setup["key"]))
+        settings.prefs.edit()
+            .putString("HOME_HOSTNAME", "10.0.2.2")
+            .putString("HOME_USERNAME", setup["vpnUser"])
+            .putString("HOME_PASSWORD", setup["vpnPassword"])
+            .putBoolean("SSL_DO_VERIFY", false)
+            .putString(PREF_HOST, setup["host"])
+            .putString(PREF_HOST_KEY, setup["hostKey"])
+            .putBoolean(PREF_WIDGET_TEST_MODE, true)
+            .commit()
+
+        val test = pressAndRecord()
+        println("RECORD $test")
+        assertEquals(test.toString(), "test complete!", test.last())
+
+        settings.prefs.edit().putBoolean(PREF_WIDGET_TEST_MODE, false).commit()
+        Thread.sleep(2_000)
+        val stop = pressAndRecord()
+        shot("7_complete")
+        assertEquals(stop.toString(), "shutdown complete!", stop.last())
+        assertTrue(stop.toString(), stop.contains("connecting to vpn") && stop.contains("shutdown in 60s"))
+        waitFor("the cover to close") { isClosed() }
+    }
+
+    private fun pressAndRecord(): List<String> {
+        openCover()
+        tap(0f)
+        waitFor("the start") { RemoteExecutor.isRunning }
+
+        val statuses = mutableListOf<String>()
+        val deadline = System.currentTimeMillis() + 300_000
+        while (System.currentTimeMillis() < deadline) {
+            val isRunning = RemoteExecutor.isRunning
+            if (!isRunning) Thread.sleep(1_000)
+
+            val status = onMain { status() }.toString()
+            if (statuses.lastOrNull() != status) statuses.add(status)
+            if (status.startsWith("shutdown in 5")) shot("7_countdown")
+            if (!isRunning) break
+            Thread.sleep(50)
+        }
+        android.util.Log.i("RemoteWidgetTest", "RECORD $statuses")
+        return statuses
+    }
+
     @Test
     fun swipeDownClosesTheCover() {
-        swipe(0.7f, -0.9f, 150)
-        waitFor("the cover to open") { isOpen() }
-        swipe(-0.7f, 0.9f, 150)
-        waitFor("the cover to close") { isClosed() }
+        openCover()
+        repeat(3) {
+            if (!onMain { isClosed() }) swipe(-0.7f, 0.9f, 150)
+            Thread.sleep(1_000)
+        }
+        assertTrue(onMain { isClosed() })
     }
 
     @Test

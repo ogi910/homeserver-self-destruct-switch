@@ -1,8 +1,9 @@
 # Runs the widget tests and prints the screenshots to the log as text.
+bash .github/e2e-servers.sh || echo "E2E servers are not available"
 sh ./gradlew --no-daemon connectedDebugAndroidTest
 result=$?
 
-adb logcat -d | grep -E 'AppWidget|RemoteViews|AndroidRuntime|ForegroundService' | tail -60
+adb logcat -d | grep -E 'AppWidget|RemoteViews|AndroidRuntime|ForegroundService|RECORD' | tail -60
 
 mkdir -p shots
 adb pull /data/local/tmp/ shots >/dev/null 2>&1
