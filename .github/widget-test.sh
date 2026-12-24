@@ -2,6 +2,8 @@
 sh ./gradlew --no-daemon connectedDebugAndroidTest
 result=$?
 
+adb logcat -d | grep -E 'AppWidget|RemoteViews|AndroidRuntime|ForegroundService' | tail -60
+
 mkdir -p shots
 adb pull /data/local/tmp/ shots >/dev/null 2>&1
 pip install --quiet --break-system-packages pillow 2>/dev/null

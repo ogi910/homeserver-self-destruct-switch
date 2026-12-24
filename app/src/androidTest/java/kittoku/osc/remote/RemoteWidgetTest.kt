@@ -94,7 +94,7 @@ class RemoteWidgetTest {
 
     private fun list(): ListView? = view.findViewById(R.id.remote_widget_cover)
 
-    private fun status() = view.findViewById<TextView>(R.id.remote_widget_status).text.toString()
+    private fun status() = view.findViewById<TextView>(R.id.remote_widget_status)?.text?.toString()
 
     private fun <T> onMain(block: () -> T): T {
         var result: T? = null
@@ -109,6 +109,7 @@ class RemoteWidgetTest {
             if (onMain(condition)) return
             Thread.sleep(100)
         }
+        shot("0_timeout")
         throw AssertionError("Timed out: waiting for $what, status=${onMain { status() }}")
     }
 
