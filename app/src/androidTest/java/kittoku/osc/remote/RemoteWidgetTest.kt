@@ -199,9 +199,11 @@ class RemoteWidgetTest {
             .putBoolean(PREF_WIDGET_TEST_MODE, true)
             .commit()
 
-        val test = pressAndRecord()
-        println("RECORD $test")
-        assertEquals(test.toString(), "test complete!", test.last())
+        repeat(3) {
+            val test = pressAndRecord()
+            assertEquals(test.toString(), "test complete!", test.last())
+            Thread.sleep(2_000)
+        }
 
         settings.prefs.edit().putBoolean(PREF_WIDGET_TEST_MODE, false).commit()
         Thread.sleep(2_000)

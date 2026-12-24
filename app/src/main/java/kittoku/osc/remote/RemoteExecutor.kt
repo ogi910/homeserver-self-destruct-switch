@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.util.Log
 import kittoku.osc.preference.OscPrefKey
 import kittoku.osc.preference.accessor.getBooleanPrefValue
 import kittoku.osc.service.ACTION_VPN_CONNECT
@@ -57,13 +58,20 @@ internal class RemoteExecutor(
         val isVpnReused = isRootStateOn() && findVpn() != null
 
         try {
-            if (!isVpnReused) {
-                onStage(RemoteStage.CONNECTING_VPN)
-                stopVpn() // also clears a half-open or stale state
-                startVpnService(ACTION_VPN_CONNECT)
+            if (!isVpnReused) connectVpn()
+
+            val result = try {
+                send(command)
+            } catch (e: RemoteException) {
+                // Nothing has been sent if the VPN was not established, so trying again is safe.
+                if (isVpnReused || e.failure != RemoteFailure.VPN) throw e
+                Log.w("RemoteStop", "Trying the VPN again: ${e.message}")
+
+                connectVpn()
+                send(command)
             }
 
-            return afterSending(send(command))
+            return afterSending(result)
         } finally {
             if (!isVpnReused) {
                 withContext(NonCancellable) { stopVpn() }
@@ -196,6 +204,12 @@ internal class RemoteExecutor(
         } else {
             context.startService(intent)
         }
+    }
+
+    private suspend fun connectVpn() {
+        onStage(RemoteStage.CONNECTING_VPN)
+        stopVpn() // also clears a half-open or stale state
+        startVpnService(ACTION_VPN_CONNECT)
     }
 
     private suspend fun stopVpn() {
