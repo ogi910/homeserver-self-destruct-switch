@@ -11,7 +11,7 @@ address=$(hostname -I | awk '{print $1}')
 # VPN server, of the same version as the real one
 git clone -q --depth 1 -b v4.41-9787-rtm https://github.com/SoftEtherVPN/SoftEtherVPN_Stable.git "$work/se"
 cp "$work/se/src/makefiles/linux_64bit.mak" "$work/se/Makefile"
-make -C "$work/se" -j4 >"$work/make.log" 2>&1 || { tail -20 "$work/make.log"; exit 1; }
+make -C "$work/se" -j2 >"$work/make.log" 2>&1 || { tail -20 "$work/make.log"; exit 1; }
 sudo "$work/se/bin/vpnserver/vpnserver" start
 sleep 5
 vpn() { sudo "$work/se/bin/vpncmd/vpncmd" localhost:5555 /SERVER "$@"; }
@@ -19,7 +19,7 @@ vpn /ADMINHUB:DEFAULT /CMD UserCreate ci /GROUP:none /REALNAME:none /NOTE:none
 vpn /ADMINHUB:DEFAULT /CMD UserPasswordSet ci /PASSWORD:"$password" >/dev/null
 vpn /ADMINHUB:DEFAULT /CMD SecureNatEnable
 vpn /CMD SstpEnable yes
-vpn /CMD ServerCertGet /tmp/vpn.crt
+cd /tmp && vpn /CMD ServerCertGet vpn.crt
 sudo chmod 644 /tmp/vpn.crt
 
 # SSH server, whose "shutdown" only stops the SSH server itself after 58 seconds

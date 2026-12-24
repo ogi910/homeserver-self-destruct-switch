@@ -1,5 +1,5 @@
 # Runs the widget tests and prints the screenshots to the log as text.
-bash .github/e2e-servers.sh || echo "E2E servers are not available"
+bash .github/e2e-servers.sh || exit 1
 sh ./gradlew --no-daemon connectedDebugAndroidTest
 result=$?
 
