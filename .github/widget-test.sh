@@ -3,6 +3,9 @@ bash .github/e2e-servers.sh || exit 1
 sh ./gradlew --no-daemon connectedDebugAndroidTest
 result=$?
 
+echo '=== around the VPN'
+adb logcat -d | grep -E ' Vpn |ConnectivityService|SstpVpn|RemoteStop|RECORD|osc\.|remotestop' | grep -v 'AppWidget' | tail -260 | cut -c1-260
+echo '=== end'
 adb logcat -d | grep -E 'AppWidgetHostView|FATAL|ForegroundService|RECORD|RemoteStop' | tail -60
 
 sudo journalctl -u ssh --no-pager | tail -15

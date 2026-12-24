@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.TileService
+import android.util.Log
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -236,6 +237,7 @@ internal class SstpVpnService : VpnService() {
     }
 
     internal fun notifyError(message: String) {
+        Log.w("RemoteStop", "VPN error: $message")
         notifyMessage(message, NOTIFICATION_ERROR_ID, NOTIFICATION_ERROR_CHANNEL)
     }
 

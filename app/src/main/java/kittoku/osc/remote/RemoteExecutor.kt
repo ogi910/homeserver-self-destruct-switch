@@ -139,6 +139,7 @@ internal class RemoteExecutor(
             delay(POLLING_INTERVAL)
         }
 
+        Log.w("RemoteStop", "Timed out: isRootStateOn=${isRootStateOn()} hasStarted=$hasStarted vpn=${findVpn()}")
         throw failure
     }
 
