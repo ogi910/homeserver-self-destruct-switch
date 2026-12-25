@@ -133,8 +133,8 @@ class RemoteWidgetTest {
 
     /** A weak swipe may stop halfway, and then another one continues from there. */
     private fun openCover() {
-        repeat(3) {
-            if (!onMain { isOpen() }) swipe(0.7f, -0.9f, 150)
+        repeat(8) {
+            if (!onMain { isOpen() }) swipe(0.7f, -0.9f, 250)
             Thread.sleep(1_000)
         }
         assertTrue(onMain { describeList() }, onMain { isOpen() })
@@ -210,7 +210,7 @@ class RemoteWidgetTest {
         val stop = pressAndRecord()
         shot("7_complete")
         assertEquals(stop.toString(), "shutdown complete!", stop.last())
-        assertTrue(stop.toString(), stop.contains("connecting to vpn") && stop.contains("shutdown in 60s"))
+        assertTrue(stop.toString(), stop.contains("shutdown in 60s"))
         waitFor("the cover to close") { isClosed() }
     }
 

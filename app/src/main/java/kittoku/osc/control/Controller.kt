@@ -1,5 +1,6 @@
 package kittoku.osc.control
 
+import android.util.Log
 import kittoku.osc.ControlMessage
 import kittoku.osc.Result
 import kittoku.osc.SharedBridge
@@ -63,6 +64,7 @@ internal class Controller(internal val bridge: SharedBridge) {
     private fun attachHandler() {
         bridge.handler = CoroutineExceptionHandler { _, throwable ->
             kill(isReconnectionEnabled) {
+                Log.w("RemoteStop", "VPN exception", throwable)
                 val header = "OSC: ERR_UNEXPECTED"
                 bridge.service.logWriter?.report(header + "\n" + throwable.stackTraceToString())
                 bridge.service.notifyError(header)

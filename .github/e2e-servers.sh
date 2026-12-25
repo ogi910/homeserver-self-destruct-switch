@@ -23,6 +23,15 @@ vpn /CMD SstpEnable yes
 cd /tmp && vpn /CMD ServerCertGet vpn.crt
 sudo chmod 644 /tmp/vpn.crt
 
+# The app connects to port 443
+ready=no
+for i in $(seq 30); do
+    if openssl s_client -connect 127.0.0.1:443 </dev/null 2>/dev/null | grep -q 'BEGIN CERTIFICATE'; then ready=yes; break; fi
+    sleep 2
+done
+sudo ss -tlnp | grep -E ':(443|992) ' || true
+[ "$ready" = yes ] || { echo "The VPN server does not answer on port 443"; exit 1; }
+
 # SSH server, whose "shutdown" only stops the SSH server itself after 58 seconds
 ssh-keygen -q -t ecdsa -m PEM -N '' -f "$work/key"
 printf '#!/bin/sh\nsystemd-run --on-active=58 systemctl stop ssh.socket ssh.service\n' | sudo tee /usr/local/bin/pretend-shutdown >/dev/null

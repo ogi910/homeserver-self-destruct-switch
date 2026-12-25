@@ -51,6 +51,7 @@ internal class RemoteExecutor(
     }
 
     private val settings = RemoteSettings(context)
+    private var sessionsBefore = SstpVpnService.endedSessions.get()
     private val manager = context.getSystemService(ConnectivityManager::class.java)
 
     /** [afterSending] runs before the VPN is disconnected. */
@@ -108,14 +109,11 @@ internal class RemoteExecutor(
     /** Waits until the SSH port answers through the VPN. Never uses another network. */
     private suspend fun connectSocket(): Socket {
         val deadline = System.nanoTime() + REACH_TIMEOUT * 1_000_000
-        var hasStarted = false
         var isWaitingServer = false
         var failure = RemoteException(RemoteFailure.VPN, "VPNが確立しませんでした")
 
         while (System.nanoTime() < deadline) {
-            if (isRootStateOn()) {
-                hasStarted = true
-            } else if (hasStarted) {
+            if (SstpVpnService.endedSessions.get() != sessionsBefore) {
                 throw RemoteException(
                     RemoteFailure.VPN,
                     "VPNに接続できませんでした。通知のエラーを確認してください"
@@ -139,7 +137,7 @@ internal class RemoteExecutor(
             delay(POLLING_INTERVAL)
         }
 
-        Log.w("RemoteStop", "Timed out: isRootStateOn=${isRootStateOn()} hasStarted=$hasStarted vpn=${findVpn()}")
+        Log.w("RemoteStop", "Timed out: isRootStateOn=${isRootStateOn()} vpn=${findVpn()}")
         throw failure
     }
 
@@ -210,6 +208,7 @@ internal class RemoteExecutor(
     private suspend fun connectVpn() {
         onStage(RemoteStage.CONNECTING_VPN)
         stopVpn() // also clears a half-open or stale state
+        sessionsBefore = SstpVpnService.endedSessions.get()
         startVpnService(ACTION_VPN_CONNECT)
     }
 

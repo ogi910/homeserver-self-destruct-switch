@@ -42,6 +42,7 @@ import kotlinx.coroutines.runBlocking
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 
 
 internal const val ACTION_VPN_CONNECT = "kittoku.osc.connect"
@@ -59,6 +60,11 @@ internal const val NOTIFICATION_CERTIFICATE_ID = 4
 
 
 internal class SstpVpnService : VpnService() {
+    companion object {
+        /** Increases whenever a session ends, however short it was. */
+        internal val endedSessions = AtomicInteger(0)
+    }
+
     private lateinit var prefs: SharedPreferences
     private lateinit var listener: SharedPreferences.OnSharedPreferenceChangeListener
     private lateinit var notificationManager: NotificationManagerCompat
@@ -270,6 +276,7 @@ internal class SstpVpnService : VpnService() {
 
         scope.cancel()
 
+        endedSessions.incrementAndGet()
         setRootState(false)
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
     }
