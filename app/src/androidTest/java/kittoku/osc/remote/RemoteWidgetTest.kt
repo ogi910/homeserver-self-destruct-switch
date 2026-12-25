@@ -193,7 +193,7 @@ class RemoteWidgetTest {
             .putString("HOME_HOSTNAME", "10.0.2.2")
             .putString("HOME_USERNAME", setup["vpnUser"])
             .putString("HOME_PASSWORD", setup["vpnPassword"])
-            .putInt("SSL_PORT", 992) // 443 is sometimes used by the CI machine itself
+            .putString("SSL_PORT", "992") // 443 is sometimes used by the CI machine itself
             .putBoolean("SSL_DO_VERIFY", false)
             .putString(PREF_HOST, setup["host"])
             .putString(PREF_HOST_KEY, setup["hostKey"])
