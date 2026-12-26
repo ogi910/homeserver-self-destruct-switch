@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.view.Gravity
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.ListView
 import android.widget.TextView
@@ -71,11 +72,13 @@ class RemoteWidgetTest {
             val frame = FrameLayout(activity)
             frame.setBackgroundColor(0xFF4A5A6A.toInt())
             frame.addView(view, FrameLayout.LayoutParams(
-                (230 * density).toInt(), (230 * density).toInt(), Gravity.CENTER
+                (WIDTH * density).toInt(), (HEIGHT * density).toInt(), Gravity.CENTER
             ))
             activity.setContentView(frame)
             host.startListening()
+            resize(WIDTH, HEIGHT)
         }
+        Thread.sleep(2_000)
         waitFor("the cover to be loaded") { isClosed() }
         Thread.sleep(1_000)
     }
@@ -87,6 +90,30 @@ class RemoteWidgetTest {
             activity.finish()
         }
         host.deleteHost()
+    }
+
+    private fun resize(width: Int, height: Int) {
+        val density = activity.resources.displayMetrics.density
+        view.layoutParams = view.layoutParams.also {
+            it.width = (width * density).toInt()
+            it.height = (height * density).toInt()
+        }
+        @Suppress("DEPRECATION")
+        view.updateAppWidgetSize(null, width, height, width, height)
+    }
+
+    /** The content must use most of the given size without being cut off. */
+    private fun assertFits() = onMain {
+        val panel = view.findViewById<View>(R.id.remote_widget_panel)
+        val lcd = view.findViewById<View>(R.id.remote_widget_lcd)
+        val message = "widget=${view.width}x${view.height} panel=${panel.width}x${panel.height} " +
+                "lcd=${lcd.width}x${lcd.height} bottom=${lcd.bottom}, ${describeList()}"
+
+        assertTrue(message, panel.width <= view.width && panel.top >= 0 && lcd.bottom <= view.height)
+        assertEquals(message, panel.height, list()!!.getChildAt(0).height)
+        if (Build.VERSION.SDK_INT >= 31) {
+            assertTrue(message, panel.width > view.width * 0.85 || lcd.bottom - panel.top > view.height * 0.85)
+        }
     }
 
     private fun list(): ListView? = view.findViewById(R.id.remote_widget_cover)
@@ -152,6 +179,23 @@ class RemoteWidgetTest {
 
         assertTrue(onMain { isClosed() })
         assertEquals("standby", onMain { status() })
+    }
+
+    @Test
+    fun contentFollowsTheSize() {
+        assertFits()
+        if (Build.VERSION.SDK_INT < 31) return
+
+        onMain { resize(180, 200) }
+        Thread.sleep(3_000)
+        shot("8_small")
+        assertFits()
+        openCover()
+
+        onMain { resize(390, 300) }
+        Thread.sleep(3_000)
+        shot("9_wide")
+        assertFits()
     }
 
     @Test
@@ -258,3 +302,7 @@ class RemoteWidgetTest {
         shot("6_long")
     }
 }
+
+// About 4x4 cells of a usual phone
+private const val WIDTH = 340
+private const val HEIGHT = 400

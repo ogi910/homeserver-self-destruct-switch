@@ -19,7 +19,7 @@ from PIL import Image
 for path in sorted(glob.glob('shots/**/widget_*.png', recursive=True)):
     image = Image.open(path).convert('RGB')
     w, h = image.size
-    image = image.crop((w // 5, h // 2 - w * 2 // 5, w * 4 // 5, h // 2 + w * 2 // 5))
+    image = image.crop((0, h // 2 - w * 3 // 5, w, h // 2 + w * 3 // 5))
     image.thumbnail((400, 540))
     data = io.BytesIO()
     image.save(data, 'JPEG', quality=80)
