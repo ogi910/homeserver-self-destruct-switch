@@ -3,7 +3,7 @@ name: Test widget on emulator
 on:
   workflow_dispatch:
   push:
-    branches: [main, stop-widget]
+    branches: [main]
     paths: ["app/**", "*.gradle", "gradle/**", ".github/*.sh", ".github/workflows/widget-test.yml"]
 
 permissions:

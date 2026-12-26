@@ -67,7 +67,7 @@
             android:maxLines="1"
             android:text="standby"
             android:textColor="#FF1C2A12"
-            android:textSize="19dp"
+            android:textSize="18dp"
             android:textStyle="bold" />
 
         <TextView
