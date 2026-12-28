@@ -239,6 +239,7 @@ class RemoteWidgetTest {
             .putString("SSL_PORT", "992") // 443 is sometimes used by the CI machine itself
             .putBoolean("SSL_DO_VERIFY", false)
             .putString(PREF_HOST, setup["host"])
+            .putString(PREF_USER, "root")
             .putString(PREF_HOST_KEY, setup["hostKey"])
             .putBoolean(PREF_WIDGET_TEST_MODE, true)
             .commit()

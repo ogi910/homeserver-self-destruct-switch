@@ -42,3 +42,10 @@ jobs:
           profile: pixel_6
           disable-animations: false
           script: sh .github/widget-test.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.api-level }}
+          path: shots/**/*.png
+          retention-days: 14
