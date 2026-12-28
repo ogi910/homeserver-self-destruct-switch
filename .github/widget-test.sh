@@ -26,6 +26,18 @@ for path in sorted(glob.glob('shots/**/widget_*.png', recursive=True)):
     print('SHOT', os.path.basename(path), base64.b64encode(data.getvalue()).decode())
 PY
 python3 - <<'PY'
+import base64, glob, io, os
+from PIL import Image
+for path in sorted(glob.glob('shots/**/screen_*.png', recursive=True)):
+    image = Image.open(path).convert('RGB')
+    image.thumbnail((400, 900))
+    data = io.BytesIO()
+    image.save(data, 'JPEG', quality=60)
+    text = base64.b64encode(data.getvalue()).decode()
+    for i in range(0, len(text), 4000): # long lines can be lost from the log
+        print('SCREEN', os.path.basename(path), i // 4000, text[i:i + 4000], flush=True)
+PY
+python3 - <<'PY'
 import glob, xml.etree.ElementTree as E
 for path in glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursive=True):
     for case in E.parse(path).iter('testcase'):
