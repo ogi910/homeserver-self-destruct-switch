@@ -92,6 +92,7 @@ class RemoteActivityTest {
     fun buttonsWorkOnlyAfterEveryRequiredSettingIsGiven() {
         launch()
         assertFalse(isReady())
+        assertTrue(text(R.id.missing).startsWith("1. 登録用公開鍵のコピー（手順1）\n2. VPNの接続先\n"))
         shot("1_empty")
 
         val values = listOf(

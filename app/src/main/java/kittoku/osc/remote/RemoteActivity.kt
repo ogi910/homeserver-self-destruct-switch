@@ -179,6 +179,10 @@ class RemoteActivity : AppCompatActivity() {
         port = binding.port.text.toString(),
     )
 
+    private fun numberLines(lines: List<String>): String {
+        return lines.withIndex().joinToString("\n") { (i, line) -> "${i + 1}. $line" }
+    }
+
     /** Nothing can be sent until every required setting is given. */
     private fun updateReadiness() {
         val missing = findMissing()
@@ -187,7 +191,7 @@ class RemoteActivity : AppCompatActivity() {
         binding.stopButton.isEnabled = isReady
         binding.testButton.isEnabled = isReady
         binding.missing.visibility = if (missing.isEmpty()) View.GONE else View.VISIBLE
-        binding.missing.text = "あと${missing.size}項目を設定すると使えるようになります\n" + missing.joinToString("\n") { "・$it" }
+        binding.missing.text = numberLines(missing)
         binding.copied.visibility = if (settings.hasKey) View.VISIBLE else View.GONE
 
         fields.forEach { (view, _) -> view.isEnabled = !isRunning }
@@ -288,7 +292,7 @@ class RemoteActivity : AppCompatActivity() {
 
         val missing = findMissing()
         if (missing.isNotEmpty()) {
-            showResult(COLOR_FAILURE, "設定がまだ終わっていません", missing.joinToString("\n") { "・$it" })
+            showResult(COLOR_FAILURE, "設定がまだ終わっていません", numberLines(missing))
             return
         }
         currentFocus?.clearFocus()
