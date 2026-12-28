@@ -98,7 +98,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="56dp"
-            android:text="@string/copy_key" />
+            android:text="@string/copy_key"
+            android:textAllCaps="false" />
 
         <TextView
             android:id="@+id/copied"
