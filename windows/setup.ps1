@@ -9,7 +9,7 @@ function Install-All {
         throw '会社や学校のドメインに参加している PC では使えません。'
     }
 
-    Write-Host 'この PC に、スマホから停止するための設定をします。'
+    Write-Host 'この PC をスマホから停止できるように設定します。'
     Write-Host '  - OpenSSH Server の追加と自動起動'
     Write-Host "  - 停止専用の一般ユーザー「$UserName」の作成と、停止権限の付与"
     Write-Host '  - sshd_config とファイアウォールの設定'
@@ -28,7 +28,7 @@ function Install-All {
             if ((Get-UserGroupSid) -contains 'S-1-5-32-544') { throw "$UserName は管理者として既に使われています。" }
 
             Write-Host "`nユーザー「$UserName」が既にあります。" -ForegroundColor Yellow
-            Write-Host 'このアプリ用に使うと、パスワードは変更され、uninstall のときに削除されます。'
+            Write-Host 'このアプリ用に使うと、パスワードが変更され、uninstall のときにユーザーが削除されます。'
             if (-not (Confirm-Yes 'このユーザーを使いますか?')) { return }
         }
 
@@ -124,8 +124,8 @@ function Install-All {
     } elseif (-not $state.HadSshd) {
         $state.OnlyThisUser = $true  # ほかの Windows ユーザーのパスワードで入れないようにする
     } elseif (-not $state.OnlyThisUser) {
-        Write-Host 'OpenSSH Server は、この設定の前から入っていました。'
-        Write-Host 'ほかの用途で SSH を使っていなければ、専用にする方が安全です。'
+        Write-Host 'OpenSSH Server はこの設定の前から入っていました。'
+        Write-Host 'ほかの用途で SSH を使っていなければ、このアプリ専用にする方が安全です。'
         $state.OnlyThisUser = Confirm-Yes "SSH で接続できるユーザーを $UserName だけにしますか?"
     }
     Save-State $state
@@ -145,7 +145,7 @@ function Install-All {
     if (-not $state.HadSshd) {
         Get-NetFirewallRule -Name $DefaultRule -ErrorAction SilentlyContinue | Disable-NetFirewallRule
     }
-    Write-Host "ポート $port を、同じネットワークの機器にだけ許可しました。"
+    Write-Host "ポート $port への接続を、同じネットワークの機器にだけ許可しました。"
 
     foreach ($network in Get-NetConnectionProfile | Where-Object { $_.NetworkCategory -eq 'Public' }) {
         Write-Host "「$($network.InterfaceAlias)」はパブリック ネットワークのため、許可の対象外です。" -ForegroundColor Yellow
@@ -221,7 +221,7 @@ function Show-Result([string]$Port) {
     Get-ChildItem (Join-Path $env:ProgramData 'ssh\ssh_host_*_key.pub') | ForEach-Object {
         Write-Host "  $(& $keygen -l -E sha256 -f $_.FullName)"
     }
-    Write-Host "`n続きは、説明書の「4. 接続テスト」へ進んでください。"
+    Write-Host "`n続きは説明書の「4. 接続テスト」へ進んでください。"
     Write-Host 'ルーターのポートは開けないでください。接続は VPN 経由だけで行います。' -ForegroundColor Yellow
 }
 
@@ -231,7 +231,7 @@ try {
     Write-Host "`n失敗しました: $($_.Exception.Message)" -ForegroundColor Red
     Write-Host "場所: $($_.InvocationInfo.ScriptLineNumber) 行目"
     if (Test-Path -LiteralPath $StateFile) {
-        Write-Host '途中までの変更は、uninstall で元に戻せます。'
+        Write-Host '途中までの変更は uninstall で元に戻せます。'
     }
 }
 Read-Host "`nEnter キーで閉じます" | Out-Null

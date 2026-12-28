@@ -41,7 +41,7 @@ private const val COLOR_FAILURE = 0xFFB71C1C.toInt()
 private val STEPS = listOf(
     "VPNで自宅のネットワークに入る",
     "停止するサーバを見つける",
-    "サーバにログインして合図を送る",
+    "サーバにログインして指示を送る",
 )
 
 /**
@@ -154,7 +154,7 @@ class RemoteActivity : AppCompatActivity() {
 
         binding.forgetButton.setOnClickListener {
             prefs.edit().remove(PREF_HOST_KEY).apply()
-            Toast.makeText(this, "忘れました。次の接続テストで、指紋をもう一度確認します", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "保存した指紋を削除しました。次の接続テストで、指紋をもう一度確認します", Toast.LENGTH_LONG).show()
         }
 
         binding.skipConfirmation.isChecked = prefs.getBoolean(PREF_SKIP_CONFIRMATION, false)
@@ -187,7 +187,7 @@ class RemoteActivity : AppCompatActivity() {
         binding.stopButton.isEnabled = isReady
         binding.testButton.isEnabled = isReady
         binding.missing.visibility = if (missing.isEmpty()) View.GONE else View.VISIBLE
-        binding.missing.text = "あと${missing.size}項目で使えるようになります\n" + missing.joinToString("\n") { "・$it" }
+        binding.missing.text = "あと${missing.size}項目を設定すると使えるようになります\n" + missing.joinToString("\n") { "・$it" }
         binding.copied.visibility = if (settings.hasKey) View.VISIBLE else View.GONE
 
         fields.forEach { (view, _) -> view.isEnabled = !isRunning }
@@ -338,7 +338,7 @@ class RemoteActivity : AppCompatActivity() {
         }
         setRunning(true)
         showSteps(0, "▶")
-        showResult(COLOR_WORKING, if (command == RemoteCommand.STOP) "停止の合図を送っています…" else "接続を確認しています…", "")
+        showResult(COLOR_WORKING, if (command == RemoteCommand.STOP) "停止の指示を送っています…" else "接続を確認しています…", "")
         binding.scroll.smoothScrollTo(0, 0)
 
         val executor = RemoteExecutor(applicationContext, { showSteps(it.ordinal, "▶") }, ::confirmHostKey)
@@ -350,7 +350,7 @@ class RemoteActivity : AppCompatActivity() {
             } catch (e: RemoteException) {
                 showFailure(e.guide, e.message.orEmpty())
             } catch (e: Exception) {
-                showFailure(RemoteGuide("予想外のエラーが起きました", "もう一度試してください。"), "$e")
+                showFailure(RemoteGuide("予期しないエラーが起きました", "もう一度試してください。"), "$e")
             } finally {
                 RemoteExecutor.release()
                 setRunning(false)
@@ -371,7 +371,7 @@ class RemoteActivity : AppCompatActivity() {
 
         showSteps(STEPS.size, "✓")
         if (command == RemoteCommand.STOP) {
-            showResult(COLOR_SUCCESS, "成功：停止を受け付けました", "約1分後にサーバの電源が切れます。")
+            showResult(COLOR_SUCCESS, "成功：サーバが停止の指示を受け付けました", "約1分後にサーバの電源が切れます。")
         } else {
             showResult(COLOR_SUCCESS, "接続テスト成功", "「サーバを停止」ボタンとウィジェットが使えます。サーバは停止していません。")
         }
@@ -382,7 +382,7 @@ class RemoteActivity : AppCompatActivity() {
             val dialog = AlertDialog.Builder(this)
                 .setTitle("初めて接続するサーバです")
                 .setMessage(
-                    "下の「指紋」は、本物のサーバかを見分けるための文字列です。" +
+                    "下の「指紋」は本物のサーバかを見分けるための文字列です。" +
                             "サーバ側に表示されている指紋のどれかと同じか、見比べてください。\n\n$fingerprint"
                 )
                 .setPositiveButton("同じ") { _, _ -> if (continuation.isActive) continuation.resume(true) }

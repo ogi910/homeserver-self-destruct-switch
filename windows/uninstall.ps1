@@ -46,7 +46,7 @@ function Uninstall-All {
             try {
                 $userProfile | Remove-CimInstance
             } catch {
-                Write-Host "使用中のため削除できませんでした。PC の再起動後に手動で削除してください: $($userProfile.LocalPath)" -ForegroundColor Yellow
+                Write-Host "個人用フォルダーは使用中のため削除できませんでした。PC の再起動後に手動で削除してください: $($userProfile.LocalPath)" -ForegroundColor Yellow
             }
         }
 
@@ -63,7 +63,7 @@ function Uninstall-All {
             if ($result.RestartNeeded) { Write-Host '削除は PC の再起動後に完了します。' }
             Write-Host "設定と PC 側の鍵は $env:ProgramData\ssh に残ります。"
         } else {
-            Write-Host '残しました。停止した状態で、自動では起動しません。'
+            Write-Host 'OpenSSH Server を残しました。停止した状態で、自動では起動しません。'
         }
     }
 

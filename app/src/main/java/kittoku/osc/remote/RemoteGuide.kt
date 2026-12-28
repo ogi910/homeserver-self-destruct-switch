@@ -17,11 +17,11 @@ internal fun explainVpnError(error: String?): RemoteGuide {
     return when {
         error == VPN_ERROR_UNKNOWN_HOST -> RemoteGuide(
             "VPNの接続先が見つかりません",
-            "「VPNの接続先」のつづりと、スマホがインターネットにつながっているかを確認してください。"
+            "「VPNの接続先」の入力に誤りがないかと、スマホがインターネットにつながっているかを確認してください。"
         )
 
         error == VPN_ERROR_NO_CONNECTION -> RemoteGuide(
-            "VPNの接続先とつながりません",
+            "VPNの接続先に接続できません",
             "スマホがインターネットにつながっているかと、「VPNの接続先」が正しいかを確認してください。"
         )
 
@@ -31,13 +31,13 @@ internal fun explainVpnError(error: String?): RemoteGuide {
         )
 
         place.startsWith("IPCP") -> RemoteGuide(
-            "VPNの中で使うIPアドレスをもらえませんでした",
-            "ログインはできています。VPNサーバの仮想HUBで、SecureNATの「仮想DHCPサーバー機能」が有効か確認してください。"
+            "VPNの中で使うIPアドレスが割り当てられませんでした",
+            "VPNにはログインできています。VPNサーバの仮想HUBで、SecureNATの「仮想DHCPサーバー機能」が有効か確認してください。"
         )
 
         place.startsWith("CERT") || (place == "SSL" && reason == "ERR_VERIFICATION_FAILED") -> RemoteGuide(
             "VPNの接続先が本物か確認できませんでした",
-            "「VPNの接続先」のつづりを確認してください。公共のWi-Fiを使っている場合は、モバイル通信に切り替えてください。"
+            "「VPNの接続先」の入力に誤りがないか確認してください。公共のWi-Fiを使っている場合は、モバイル通信に切り替えてください。"
         )
 
         place in setOf("SSL", "SSTP_REQUEST", "SSTP_CONTROL", "SSTP_HASH") -> RemoteGuide(
@@ -54,21 +54,21 @@ internal fun explainVpnError(error: String?): RemoteGuide {
 
 internal val SERVER_NOT_FOUND = RemoteGuide(
     "停止するサーバが見つかりません",
-    "VPNには接続できています。「サーバのIPアドレス」が正しいか、サーバの電源とSSH（sshd）が動いているかを確認してください。"
+    "VPNには接続できています。「サーバのIPアドレス」が正しいか、サーバの電源が入っているか、SSH（sshd）が動いているかを確認してください。"
 )
 
 /** For everything but a success. */
 internal fun explainSshResult(result: SshResult): RemoteGuide {
     return when (result) {
         is SshResult.Completed -> RemoteGuide(
-            "サーバに断られました",
+            "サーバが指示を受け付けませんでした",
             "ログインはできましたが、サーバ側で処理できませんでした。サーバの登録（Windowsは setup.cmd）をやり直してください。"
         )
 
         is SshResult.HostKeyRejected -> if (result.isChanged) {
             RemoteGuide(
                 "前回とは違うサーバにつながりました",
-                "安全のため中止しました。IPアドレスが正しいか確認してください。サーバを入れ替えた場合だけ、下の「覚えたサーバを忘れる」を押してから、もう一度試してください。"
+                "安全のため中止しました。IPアドレスが正しいか確認してください。サーバを入れ替えた場合だけ、下の「保存した指紋を削除する」を押してから、もう一度試してください。"
             )
         } else {
             RemoteGuide(
@@ -85,13 +85,13 @@ internal fun explainSshResult(result: SshResult): RemoteGuide {
         } else {
             RemoteGuide(
                 "サーバとの通信に失敗しました",
-                "合図は送られていません。「ポート番号」が正しいかを確認し、もう一度試してください。"
+                "指示は送られていません。「ポート番号」が正しいかを確認し、もう一度試してください。"
             )
         }
 
         is SshResult.Unknown -> RemoteGuide(
-            "結果が分かりません",
-            "合図は送りましたが、返事を受け取れませんでした。もう一度送る前に、サーバの状態を確認してください。"
+            "結果を確認できませんでした",
+            "指示は送りましたが、サーバからの応答を受け取れませんでした。もう一度送る前に、サーバの状態を確認してください。"
         )
     }
 }

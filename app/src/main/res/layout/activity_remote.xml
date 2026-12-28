@@ -91,7 +91,7 @@
 
         <TextView
             style="@style/Hint"
-            android:text="「登録用公開鍵」は、サーバがこのスマホを見分けるための文字列です。人に見られても問題ありません。\n\nボタンを押してコピーし、停止したいサーバに送って登録してください。\n・Windows：setup.cmd の画面に貼り付ける\n・Linux：authorized_keys に1行で書き加える" />
+            android:text="「登録用公開鍵」は、サーバがこのスマホを見分けるための文字列です。人に見られても問題ありません。\n\nボタンを押してコピーし、停止したいサーバに送って登録してください。\n・Windows：setup.cmd の画面に貼り付ける\n・Linux：authorized_keys に1行で追記する" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/copy_button"
@@ -111,7 +111,7 @@
 
         <TextView
             style="@style/Hint"
-            android:text="VPNは、外出先から自宅のネットワークに安全に入るための通り道です。" />
+            android:text="VPNは外出先から自宅のネットワークに安全に入るための仕組みです。" />
 
         <com.google.android.material.textfield.TextInputLayout
             style="@style/Field"
@@ -158,7 +158,7 @@
         <com.google.android.material.textfield.TextInputLayout
             style="@style/Field"
             android:hint="サーバのIPアドレス（必須）"
-            app:helperText="自宅のネットワーク内での住所。例：192.168.1.10">
+            app:helperText="自宅のネットワーク内でサーバを指定する番号。例：192.168.1.10">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/host"
@@ -184,7 +184,7 @@
         <com.google.android.material.textfield.TextInputLayout
             style="@style/Field"
             android:hint="ポート番号（必須）"
-            app:helperText="サーバの通信の窓口の番号。ふつうは 22 のままで使えます。">
+            app:helperText="サーバに接続するときに指定する番号。ふつうは 22 のままで使えます。">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/port"
@@ -216,7 +216,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="48dp"
-            android:text="覚えたサーバを忘れる（サーバを入れ替えたとき用）" />
+            android:text="保存した指紋を削除する（サーバを入れ替えたとき用）" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/license_button"
