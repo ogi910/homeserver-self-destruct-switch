@@ -2,9 +2,9 @@ package kittoku.osc.remote
 
 
 /** The server's authorized_keys decides what is really executed for each [request]. */
-internal enum class RemoteCommand(val request: String, val path: String, val label: String) {
-    TEST("wall test", "/usr/bin/wall test", "テスト（wall test）"),
-    STOP("shutdown -h +1", "/sbin/shutdown -h +1", "サーバを停止"),
+internal enum class RemoteCommand(val request: String, val path: String) {
+    TEST("wall test", "/usr/bin/wall test"),
+    STOP("shutdown -h +1", "/sbin/shutdown -h +1"),
 }
 
 /** Builds an authorized_keys line which permits only [permitted]. */

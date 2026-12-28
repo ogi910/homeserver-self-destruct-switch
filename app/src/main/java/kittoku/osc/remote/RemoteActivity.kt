@@ -1,27 +1,26 @@
 package kittoku.osc.remote
 
-import android.app.AlertDialog
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
-import android.text.InputType
 import android.view.View
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
-import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import kittoku.osc.preference.checkPreferences
+import androidx.core.widget.doAfterTextChanged
+import kittoku.osc.BuildConfig
+import kittoku.osc.R
+import kittoku.osc.databinding.ActivityRemoteBinding
+import kittoku.osc.preference.OscPrefKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,18 +34,30 @@ import kotlin.coroutines.resume
 private const val ACTION_REMOTE_TEST = "kittoku.osc.remote.TEST"
 private const val ACTION_REMOTE_STOP = "kittoku.osc.remote.STOP"
 
-/** Not exported: only this app and its launcher shortcuts can start it. */
+private const val COLOR_WORKING = 0xFF37474F.toInt()
+private const val COLOR_SUCCESS = 0xFF2E7D32.toInt()
+private const val COLOR_FAILURE = 0xFFB71C1C.toInt()
+
+private val STEPS = listOf(
+    "VPNで自宅のネットワークに入る",
+    "停止するサーバを見つける",
+    "サーバにログインして合図を送る",
+)
+
+/**
+ * The only screen. The launcher opens it through an exported alias; the class itself is not exported,
+ * so that other apps cannot give it the actions of the shortcuts.
+ */
 class RemoteActivity : AppCompatActivity() {
     private lateinit var settings: RemoteSettings
     private lateinit var prefs: SharedPreferences
-    private lateinit var hostText: EditText
-    private lateinit var portText: EditText
-    private lateinit var userText: EditText
-    private lateinit var statusText: TextView
-    private val buttons = mutableListOf<View>()
+    private lateinit var binding: ActivityRemoteBinding
+    private lateinit var fields: List<Pair<EditText, String>>
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var isRunning = false
+    private var isEdited = false
+    private var currentStep = 0
     private var pendingCommand: RemoteCommand? = null
 
     private val vpnPreparation = registerForActivityResult(
@@ -58,17 +69,28 @@ class RemoteActivity : AppCompatActivity() {
         if (result.resultCode == RESULT_OK && command != null) {
             launchCommand(command)
         } else {
-            show("VPNの使用が許可されませんでした")
+            showResult(COLOR_FAILURE, "VPNの使用が許可されていません", "もう一度押して、Androidの確認画面で「OK」を選んでください。")
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        title = "リモート停止"
         settings = RemoteSettings(this)
+        settings.discardUnusedSettings()
         prefs = settings.prefs
-        setContentView(createView())
+
+        binding = ActivityRemoteBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        setUpFields()
+        setUpButtons()
+        updateReadiness()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
 
         if (savedInstanceState == null) handleShortcut(intent)
     }
@@ -91,6 +113,9 @@ class RemoteActivity : AppCompatActivity() {
     private fun handleShortcut(intent: Intent?) {
         if (intent == null) return
 
+        // The exported alias must not accept a command.
+        if (intent.component?.className != RemoteActivity::class.java.name) return
+
         // Reopening from the recent apps must not repeat the last command.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
 
@@ -102,137 +127,154 @@ class RemoteActivity : AppCompatActivity() {
 
     // ---- view ----
 
-    private fun createView(): View {
-        val padding = (16 * resources.displayMetrics.density).toInt()
-        val column = LinearLayout(this).also {
-            it.orientation = LinearLayout.VERTICAL
-            it.setPadding(padding, padding, padding, padding)
-        }
+    private fun setUpFields() {
+        fields = listOf(
+            binding.vpnHost to OscPrefKey.HOME_HOSTNAME.name,
+            binding.vpnUser to OscPrefKey.HOME_USERNAME.name,
+            binding.vpnPassword to OscPrefKey.HOME_PASSWORD.name,
+            binding.host to PREF_HOST,
+            binding.user to PREF_USER,
+            binding.port to PREF_PORT,
+        )
 
-        fun add(view: View) = column.addView(view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        fun addButton(label: String, onClick: () -> Unit) {
-            val button = Button(this)
-            button.text = label
-            button.setAllCaps(false)
-            button.setOnClickListener { onClick() }
-            buttons.add(button)
-            add(button)
-        }
-
-        fun addField(label: String, key: String, default: String, type: Int): EditText {
-            add(TextView(this).also { it.text = label })
-
-            return EditText(this).also {
-                it.inputType = type
-                it.setSingleLine(true)
-                it.setText(prefs.getString(key, default))
-                it.contentDescription = label
-                buttons.add(it)
-                add(it)
+        fields.forEach { (view, key) ->
+            view.setText(prefs.getString(key, if (key == PREF_PORT) DEFAULT_PORT else ""))
+            view.doAfterTextChanged {
+                isEdited = true
+                updateReadiness()
             }
         }
+    }
 
-        addButton(RemoteCommand.TEST.label) { request(RemoteCommand.TEST) }
-        addButton(RemoteCommand.STOP.label) { request(RemoteCommand.STOP) }
+    private fun setUpButtons() {
+        binding.testButton.setOnClickListener { request(RemoteCommand.TEST) }
+        binding.stopButton.setOnClickListener { request(RemoteCommand.STOP) }
+        binding.copyButton.setOnClickListener { copyAuthorizedKeysLine() }
+        binding.licenseButton.setOnClickListener { showLicenses() }
 
-        statusText = TextView(this).also {
-            it.text = "待機中"
-            it.textSize = 16f
-            it.setTextIsSelectable(true)
-            it.setPadding(0, padding, 0, padding)
-            add(it)
-        }
-
-        val textType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        hostText = addField("サーバのLAN内IPアドレス", PREF_HOST, "", textType)
-        portText = addField("SSHポート", PREF_PORT, DEFAULT_PORT, InputType.TYPE_CLASS_NUMBER)
-        userText = addField("SSHユーザー", PREF_USER, DEFAULT_USER, textType)
-
-        add(CheckBox(this).also {
-            it.text = "停止前の確認を省略（1タップで停止）"
-            it.isChecked = prefs.getBoolean(PREF_SKIP_CONFIRMATION, false)
-            it.setOnCheckedChangeListener { _, isChecked ->
-                prefs.edit().putBoolean(PREF_SKIP_CONFIRMATION, isChecked).apply()
-            }
-        })
-
-        add(CheckBox(this).also {
-            it.text = "ウィジェットをテスト動作にする（wall testを送り、停止しない）"
-            it.isChecked = settings.isWidgetTestMode
-            it.setOnCheckedChangeListener { _, isChecked ->
-                prefs.edit().putBoolean(PREF_WIDGET_TEST_MODE, isChecked).apply()
-                RemoteWidget.showStandby(this)
-            }
-        })
-
-        addButton("サーバ登録用の行をコピー（テストのみ許可）") {
-            copyAuthorizedKeysLine(listOf(RemoteCommand.TEST))
-        }
-        addButton("サーバ登録用の行をコピー（テストと停止を許可）") {
-            copyAuthorizedKeysLine(RemoteCommand.entries)
-        }
-        addButton("登録済みのホスト鍵を消去") {
+        binding.forgetButton.setOnClickListener {
             prefs.edit().remove(PREF_HOST_KEY).apply()
-            show("ホスト鍵を消去しました。次回の接続時に再確認します")
+            Toast.makeText(this, "忘れました。次の接続テストで、指紋をもう一度確認します", Toast.LENGTH_LONG).show()
         }
 
-        return ScrollView(this).also {
-            it.fitsSystemWindows = true
-            it.addView(column)
+        binding.skipConfirmation.isChecked = prefs.getBoolean(PREF_SKIP_CONFIRMATION, false)
+        binding.skipConfirmation.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(PREF_SKIP_CONFIRMATION, isChecked).apply()
+        }
+
+        binding.widgetTestMode.isChecked = settings.isWidgetTestMode
+        binding.widgetTestMode.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(PREF_WIDGET_TEST_MODE, isChecked).apply()
+            RemoteWidget.showStandby(this)
+        }
+    }
+
+    private fun findMissing() = findMissingSettings(
+        hasKey = settings.hasKey,
+        vpnHost = binding.vpnHost.text.toString(),
+        vpnUser = binding.vpnUser.text.toString(),
+        vpnPassword = binding.vpnPassword.text.toString(),
+        host = binding.host.text.toString(),
+        user = binding.user.text.toString(),
+        port = binding.port.text.toString(),
+    )
+
+    /** Nothing can be sent until every required setting is given. */
+    private fun updateReadiness() {
+        val missing = findMissing()
+        val isReady = missing.isEmpty() && !isRunning
+
+        binding.stopButton.isEnabled = isReady
+        binding.testButton.isEnabled = isReady
+        binding.missing.visibility = if (missing.isEmpty()) View.GONE else View.VISIBLE
+        binding.missing.text = "あと${missing.size}項目で使えるようになります\n" + missing.joinToString("\n") { "・$it" }
+        binding.copied.visibility = if (settings.hasKey) View.VISIBLE else View.GONE
+
+        fields.forEach { (view, _) -> view.isEnabled = !isRunning }
+        binding.copyButton.isEnabled = !isRunning
+        binding.forgetButton.isEnabled = !isRunning
+    }
+
+    /** [step] is the step in progress. All the steps are finished if it is STEPS.size. */
+    private fun showSteps(step: Int, mark: String) {
+        currentStep = step
+        binding.resultSteps.visibility = View.VISIBLE
+        binding.resultSteps.text = STEPS.withIndex().joinToString("\n") { (i, name) ->
+            when {
+                i < step -> "✓ $name"
+                i == step -> "$mark $name"
+                else -> "・ $name"
+            }
         }
     }
 
-    private fun show(message: String) {
-        statusText.text = message
+    private fun showResult(color: Int, title: String, advice: String, detail: String = "") {
+        binding.result.visibility = View.VISIBLE
+        binding.result.setCardBackgroundColor(color)
+        binding.resultTitle.text = title
+        binding.resultAdvice.text = advice
+        binding.resultAdvice.visibility = if (advice.isEmpty()) View.GONE else View.VISIBLE
+        binding.resultDetail.text = detail
+        binding.resultDetail.visibility = if (detail.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun setRunning(value: Boolean) {
-        isRunning = value
-        buttons.forEach { it.isEnabled = !value }
-
-        if (value) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
+    private fun showFailure(guide: RemoteGuide, detail: String) {
+        showSteps(currentStep, "✗")
+        showResult(COLOR_FAILURE, "失敗：${guide.title}", guide.advice, "詳しい情報：$detail")
     }
+
+    private fun showLicenses() {
+        val text = resources.openRawResource(R.raw.licenses).bufferedReader().use { it.readText() }
+
+        AlertDialog.Builder(this)
+            .setTitle("${getString(R.string.app_name)} ${BuildConfig.VERSION_NAME}")
+            .setMessage(text)
+            .setPositiveButton("閉じる", null)
+            .show()
+    }
+
+    // ---- settings ----
 
     private fun saveSettings() {
-        val host = hostText.text.toString().trim()
-        val port = portText.text.toString().trim()
+        if (!isEdited) return
+        isEdited = false
 
-        prefs.edit().also {
-            if (host != prefs.getString(PREF_HOST, "") || port != prefs.getString(PREF_PORT, DEFAULT_PORT)) {
-                it.remove(PREF_HOST_KEY)
+        prefs.edit().also { editor ->
+            fields.forEach { (view, key) ->
+                val text = view.text.toString()
+                val value = if (view === binding.vpnPassword) text else text.trim()
+
+                // The remembered host key belongs to the previous server.
+                val former = prefs.getString(key, if (key == PREF_PORT) DEFAULT_PORT else "")
+                if ((key == PREF_HOST || key == PREF_PORT) && value != former) {
+                    editor.remove(PREF_HOST_KEY)
+                }
+
+                editor.putString(key, value)
             }
-
-            it.putString(PREF_HOST, host)
-            it.putString(PREF_PORT, port)
-            it.putString(PREF_USER, userText.text.toString().trim())
-            it.apply()
+            editor.apply()
         }
     }
 
-    private fun copyAuthorizedKeysLine(permitted: List<RemoteCommand>) {
+    private fun copyAuthorizedKeysLine() {
         val line = try {
-            buildAuthorizedKeysLine(loadPublicKey(), permitted)
+            buildAuthorizedKeysLine(loadPublicKey(), RemoteCommand.entries)
         } catch (e: Exception) {
-            show("鍵を作成できませんでした: ${e.message}")
+            showResult(COLOR_FAILURE, "登録用公開鍵を作れませんでした", "スマホの空き容量を確認してください。", "$e")
             return
         }
 
         getSystemService(ClipboardManager::class.java)
-            .setPrimaryClip(ClipData.newPlainText("authorized_keys", line))
-        Toast.makeText(this, "コピーしました", Toast.LENGTH_SHORT).show()
-        show("サーバの authorized_keys に追記する行:\n\n$line")
+            .setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), line))
+        Toast.makeText(this, "登録用公開鍵をコピーしました", Toast.LENGTH_SHORT).show()
+        updateReadiness()
     }
 
     private fun loadPublicKey(): String {
         val saved = prefs.getString(PREF_PUBLIC_KEY, null)
-        if (saved != null && settings.privateKeyFile.exists()) return saved
+        if (saved != null && settings.hasKey) return saved
 
-        return generateSshKey("osc-remote").let {
+        return generateSshKey("server-kill-switch").let {
             settings.privateKeyFile.writeBytes(it.privateKey)
             prefs.edit().putString(PREF_PUBLIC_KEY, it.publicKey).apply()
             it.publicKey
@@ -244,6 +286,12 @@ class RemoteActivity : AppCompatActivity() {
     private fun request(command: RemoteCommand) {
         if (isRunning) return
 
+        val missing = findMissing()
+        if (missing.isNotEmpty()) {
+            showResult(COLOR_FAILURE, "設定がまだ終わっていません", missing.joinToString("\n") { "・$it" })
+            return
+        }
+        currentFocus?.clearFocus()
         saveSettings()
 
         if (command == RemoteCommand.TEST || prefs.getBoolean(PREF_SKIP_CONFIRMATION, false)) {
@@ -253,7 +301,7 @@ class RemoteActivity : AppCompatActivity() {
 
         AlertDialog.Builder(this)
             .setTitle("サーバを停止しますか？")
-            .setMessage("受け付けから1分後に電源が切れます。")
+            .setMessage("約1分後に電源が切れます。\n保存していないデータは失われることがあります。")
             .setPositiveButton("停止する") { _, _ -> prepareVpn(command) }
             .setNegativeButton("やめる", null)
             .show()
@@ -261,23 +309,6 @@ class RemoteActivity : AppCompatActivity() {
 
     private fun prepareVpn(command: RemoteCommand) {
         if (isRunning) return
-
-        checkPreferences(prefs)?.also {
-            show("先にメイン画面でVPNを設定してください: $it")
-            return
-        }
-
-        val problem = when {
-            settings.host.isEmpty() -> "サーバのIPアドレスを入力してください"
-            settings.port == null -> "SSHポートが正しくありません"
-            settings.user.isEmpty() -> "SSHユーザーを入力してください"
-            !settings.privateKeyFile.exists() -> "先に「サーバ登録用の行をコピー」で鍵を作り、サーバに登録してください"
-            else -> null
-        }
-        if (problem != null) {
-            show(problem)
-            return
-        }
 
         val consent = VpnService.prepare(this)
         if (consent == null) {
@@ -288,24 +319,38 @@ class RemoteActivity : AppCompatActivity() {
         }
     }
 
+    private fun setRunning(value: Boolean) {
+        isRunning = value
+        updateReadiness()
+
+        if (value) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
     private fun launchCommand(command: RemoteCommand) {
         if (isRunning) return
         if (!RemoteExecutor.tryAcquire()) {
-            show("ウィジェットからの操作を処理中です")
+            showResult(COLOR_FAILURE, "ウィジェットが動作中です", "終わるまで待ってから、もう一度押してください。")
             return
         }
         setRunning(true)
+        showSteps(0, "▶")
+        showResult(COLOR_WORKING, if (command == RemoteCommand.STOP) "停止の合図を送っています…" else "接続を確認しています…", "")
+        binding.scroll.smoothScrollTo(0, 0)
 
-        val executor = RemoteExecutor(applicationContext, ::showStage, ::confirmHostKey)
+        val executor = RemoteExecutor(applicationContext, { showSteps(it.ordinal, "▶") }, ::confirmHostKey)
         scope.launch {
             try {
-                show(executor.execute(command) { describe(command, it) })
+                executor.execute(command) { report(command, it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: RemoteException) {
-                show("失敗: ${e.message}")
+                showFailure(e.guide, e.message.orEmpty())
             } catch (e: Exception) {
-                show("失敗: $e")
+                showFailure(RemoteGuide("予想外のエラーが起きました", "もう一度試してください。"), "$e")
             } finally {
                 RemoteExecutor.release()
                 setRunning(false)
@@ -313,49 +358,39 @@ class RemoteActivity : AppCompatActivity() {
         }
     }
 
-    private fun showStage(stage: RemoteStage) {
-        show(when (stage) {
-            RemoteStage.CONNECTING_VPN -> "VPNに接続しています…"
-            RemoteStage.WAITING_SERVER -> "サーバの応答を待っています…"
-            RemoteStage.SENDING -> "コマンドを送信しています…"
-        })
+    private fun report(command: RemoteCommand, result: SshResult) {
+        if (result !is SshResult.Completed || result.exitStatus != 0) {
+            showFailure(explainSshResult(result), when (result) {
+                is SshResult.Completed -> "終了コード ${result.exitStatus} ${result.output}"
+                is SshResult.HostKeyRejected -> result.fingerprint
+                is SshResult.NotSent -> result.reason
+                is SshResult.Unknown -> result.reason
+            })
+            return
+        }
+
+        showSteps(STEPS.size, "✓")
+        if (command == RemoteCommand.STOP) {
+            showResult(COLOR_SUCCESS, "成功：停止を受け付けました", "約1分後にサーバの電源が切れます。")
+        } else {
+            showResult(COLOR_SUCCESS, "接続テスト成功", "「サーバを停止」ボタンとウィジェットが使えます。サーバは停止していません。")
+        }
     }
 
     private suspend fun confirmHostKey(fingerprint: String): Boolean {
         return suspendCancellableCoroutine { continuation ->
             val dialog = AlertDialog.Builder(this)
                 .setTitle("初めて接続するサーバです")
-                .setMessage("ホスト鍵の指紋がサーバと一致するか確認してください。\n\n$fingerprint")
-                .setPositiveButton("一致する") { _, _ -> if (continuation.isActive) continuation.resume(true) }
-                .setNegativeButton("中止") { _, _ -> if (continuation.isActive) continuation.resume(false) }
+                .setMessage(
+                    "下の「指紋」は、本物のサーバかを見分けるための文字列です。" +
+                            "サーバ側に表示されている指紋のどれかと同じか、見比べてください。\n\n$fingerprint"
+                )
+                .setPositiveButton("同じ") { _, _ -> if (continuation.isActive) continuation.resume(true) }
+                .setNegativeButton("違う・分からない") { _, _ -> if (continuation.isActive) continuation.resume(false) }
                 .setCancelable(false)
                 .show()
 
             continuation.invokeOnCancellation { dialog.dismiss() }
-        }
-    }
-
-    private fun describe(command: RemoteCommand, result: SshResult): String {
-        return when (result) {
-            is SshResult.Completed -> {
-                val detail = if (result.output.isEmpty()) "" else "\n${result.output}"
-
-                when {
-                    result.exitStatus != 0 -> "失敗: サーバが拒否したか、エラーになりました（終了コード ${result.exitStatus}）$detail"
-                    command == RemoteCommand.STOP -> "停止を受け付けました。1分後に電源が切れます$detail"
-                    else -> "成功: テストを送信しました$detail"
-                }
-            }
-
-            is SshResult.HostKeyRejected -> if (result.isChanged) {
-                "中止: ホスト鍵が登録時と異なります。別の機器に接続している可能性があります\n${result.fingerprint}"
-            } else {
-                "中止: ホスト鍵が承認されませんでした"
-            }
-
-            is SshResult.NotSent -> "失敗: 送信していません（${result.reason}）"
-
-            is SshResult.Unknown -> "結果不明: 送信しましたが応答を確認できません。サーバの状態を確認してください（${result.reason}）"
         }
     }
 }

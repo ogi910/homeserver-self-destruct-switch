@@ -1,7 +1,9 @@
 <resources>
-    <string name="app_name">OSC Remote Stop</string>
+    <string name="app_name">Server Kill Switch</string>
     <string name="remote_stop">サーバを停止</string>
-    <string name="remote_test">停止テスト</string>
+    <string name="remote_test">接続テスト</string>
+    <string name="remote_test_long">接続テスト（停止はしません）</string>
+    <string name="copy_key">Server Kill Switch の登録用公開鍵をコピー</string>
     <string name="remote_widget_cover">ボタンの蓋。上にスワイプすると開きます</string>
     <string name="remote_widget_description">蓋を上にスワイプして開き、赤いボタンでサーバを停止します</string>
 </resources>

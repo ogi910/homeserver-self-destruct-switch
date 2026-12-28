@@ -1,9 +1,7 @@
 package kittoku.osc.preference
 
-import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
-import android.widget.Toast
 import kittoku.osc.MAX_MRU
 import kittoku.osc.MAX_MTU
 import kittoku.osc.MIN_MRU
@@ -14,10 +12,6 @@ import kittoku.osc.preference.accessor.getSetPrefValue
 import kittoku.osc.preference.accessor.getStringPrefValue
 import kittoku.osc.preference.accessor.getURIPrefValue
 
-
-internal fun toastInvalidSetting(message: String, context: Context) {
-    Toast.makeText(context, "INVALID SETTING: $message", Toast.LENGTH_LONG).show()
-}
 
 internal fun checkPreferences(prefs: SharedPreferences): String? {
     getStringPrefValue(OscPrefKey.HOME_HOSTNAME, prefs).also {

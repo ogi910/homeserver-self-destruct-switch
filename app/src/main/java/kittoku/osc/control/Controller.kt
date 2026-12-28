@@ -27,6 +27,8 @@ import kittoku.osc.preference.OscPrefKey
 import kittoku.osc.preference.accessor.getBooleanPrefValue
 import kittoku.osc.preference.accessor.getIntPrefValue
 import kittoku.osc.preference.accessor.resetReconnectionLife
+import kittoku.osc.remote.VPN_ERROR_NO_CONNECTION
+import kittoku.osc.remote.VPN_ERROR_UNKNOWN_HOST
 import kittoku.osc.terminal.SSL_REQUEST_INTERVAL
 import kittoku.osc.unit.sstp.SSTP_MESSAGE_TYPE_CALL_ABORT
 import kittoku.osc.unit.sstp.SSTP_MESSAGE_TYPE_CALL_DISCONNECT
@@ -36,6 +38,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 
 internal class Controller(internal val bridge: SharedBridge) {
@@ -65,7 +71,11 @@ internal class Controller(internal val bridge: SharedBridge) {
         bridge.handler = CoroutineExceptionHandler { _, throwable ->
             kill(isReconnectionEnabled) {
                 Log.w("RemoteStop", "VPN exception", throwable)
-                val header = "OSC: ERR_UNEXPECTED"
+                val header = when (throwable) {
+                    is UnknownHostException -> VPN_ERROR_UNKNOWN_HOST
+                    is ConnectException, is NoRouteToHostException, is SocketTimeoutException -> VPN_ERROR_NO_CONNECTION
+                    else -> "OSC: ERR_UNEXPECTED"
+                }
                 bridge.service.logWriter?.report(header + "\n" + throwable.stackTraceToString())
                 bridge.service.notifyError(header)
             }

@@ -24,6 +24,12 @@ for path in sorted(glob.glob('shots/**/widget_*.png', recursive=True)):
     data = io.BytesIO()
     image.save(data, 'JPEG', quality=80)
     print('SHOT', os.path.basename(path), base64.b64encode(data.getvalue()).decode())
+for path in sorted(glob.glob('shots/**/screen_*.png', recursive=True)):
+    image = Image.open(path).convert('RGB')
+    image.thumbnail((480, 1100))
+    data = io.BytesIO()
+    image.save(data, 'JPEG', quality=80)
+    print('SHOT', os.path.basename(path), base64.b64encode(data.getvalue()).decode())
 PY
 python3 - <<'PY'
 import glob, xml.etree.ElementTree as E

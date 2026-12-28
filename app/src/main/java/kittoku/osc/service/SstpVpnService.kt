@@ -5,13 +5,11 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.ComponentName
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
-import android.service.quicksettings.TileService
 import android.util.Log
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
@@ -29,6 +27,7 @@ import kittoku.osc.preference.accessor.getURIPrefValue
 import kittoku.osc.preference.accessor.resetReconnectionLife
 import kittoku.osc.preference.accessor.setBooleanPrefValue
 import kittoku.osc.preference.accessor.setIntPrefValue
+import kittoku.osc.remote.explainVpnError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,22 +50,29 @@ internal const val ACTION_VPN_DISCONNECT = "kittoku.osc.disconnect"
 internal const val NOTIFICATION_ERROR_CHANNEL = "ERROR"
 internal const val NOTIFICATION_RECONNECT_CHANNEL = "RECONNECT"
 internal const val NOTIFICATION_DISCONNECT_CHANNEL = "DISCONNECT"
-internal const val NOTIFICATION_CERTIFICATE_CHANNEL = "CERTIFICATE"
+
+private val CHANNEL_NAMES = mapOf(
+    NOTIFICATION_ERROR_CHANNEL to "接続の失敗",
+    NOTIFICATION_RECONNECT_CHANNEL to "再接続",
+    NOTIFICATION_DISCONNECT_CHANNEL to "接続中の表示",
+)
 
 internal const val NOTIFICATION_ERROR_ID = 1
 internal const val NOTIFICATION_RECONNECT_ID = 2
 internal const val NOTIFICATION_DISCONNECT_ID = 3
-internal const val NOTIFICATION_CERTIFICATE_ID = 4
 
 
 internal class SstpVpnService : VpnService() {
     companion object {
         /** Increases whenever a session ends, however short it was. */
         internal val endedSessions = AtomicInteger(0)
+
+        /** Why the latest session failed. Set before the session ends. */
+        @Volatile
+        internal var lastError: String? = null
     }
 
     private lateinit var prefs: SharedPreferences
-    private lateinit var listener: SharedPreferences.OnSharedPreferenceChangeListener
     private lateinit var notificationManager: NotificationManagerCompat
     internal lateinit var scope: CoroutineScope
 
@@ -79,29 +85,10 @@ internal class SstpVpnService : VpnService() {
         setBooleanPrefValue(state, OscPrefKey.ROOT_STATE, prefs)
     }
 
-    private fun requestTileListening() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            TileService.requestListeningState(this,
-                ComponentName(this, SstpTileService::class.java)
-            )
-        }
-    }
-
     override fun onCreate() {
         notificationManager = NotificationManagerCompat.from(this)
 
         prefs = PreferenceManager.getDefaultSharedPreferences(this)
-
-        listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == OscPrefKey.ROOT_STATE.name) {
-                val newState = getBooleanPrefValue(OscPrefKey.ROOT_STATE, prefs)
-
-                setBooleanPrefValue(newState, OscPrefKey.HOME_CONNECTOR, prefs)
-                requestTileListening()
-            }
-        }
-
-        prefs.registerOnSharedPreferenceChangeListener(listener)
 
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     }
@@ -110,6 +97,7 @@ internal class SstpVpnService : VpnService() {
         return when (intent?.action) {
             ACTION_VPN_CONNECT -> {
                 controller?.kill(false, null)
+                lastError = null
 
                 beForegrounded()
                 resetReconnectionLife(prefs)
@@ -205,9 +193,8 @@ internal class SstpVpnService : VpnService() {
                 NOTIFICATION_ERROR_CHANNEL,
                 NOTIFICATION_RECONNECT_CHANNEL,
                 NOTIFICATION_DISCONNECT_CHANNEL,
-                NOTIFICATION_CERTIFICATE_CHANNEL,
             ).map {
-                NotificationChannel(it, it, NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(it, CHANNEL_NAMES.getValue(it), NotificationManager.IMPORTANCE_DEFAULT)
             }.also {
                 notificationManager.createNotificationChannels(it)
             }
@@ -225,7 +212,8 @@ internal class SstpVpnService : VpnService() {
             it.setOngoing(true)
             it.setAutoCancel(true)
             it.setSmallIcon(R.drawable.ic_baseline_vpn_lock_24)
-            it.addAction(R.drawable.ic_baseline_close_24, "DISCONNECT", pendingIntent)
+            it.setContentTitle("VPNに接続しています")
+            it.addAction(R.drawable.ic_baseline_close_24, "切断", pendingIntent)
         }
 
         startForeground(NOTIFICATION_DISCONNECT_ID, builder.build())
@@ -244,7 +232,8 @@ internal class SstpVpnService : VpnService() {
 
     internal fun notifyError(message: String) {
         Log.w("RemoteStop", "VPN error: $message")
-        notifyMessage(message, NOTIFICATION_ERROR_ID, NOTIFICATION_ERROR_CHANNEL)
+        lastError = message
+        notifyMessage(explainVpnError(message).title, NOTIFICATION_ERROR_ID, NOTIFICATION_ERROR_CHANNEL)
     }
 
     internal fun tryNotify(notification: Notification, id: Int) {
@@ -278,6 +267,5 @@ internal class SstpVpnService : VpnService() {
 
         endedSessions.incrementAndGet()
         setRootState(false)
-        prefs.unregisterOnSharedPreferenceChangeListener(listener)
     }
 }

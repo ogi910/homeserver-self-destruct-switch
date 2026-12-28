@@ -1,15 +1,52 @@
-# homeserver-self-destruct-switch
+# Server Kill Switch
 
-VPN接続、SSHでの停止コマンド送信、VPN切断を1つのボタンで行うAndroidアプリです。
-[Open SSTP Client](https://github.com/kittoku/Open-SSTP-Client) v1.10.3（MIT License）を改造した非公式の個人用ビルドで、元の作者とは関係ありません。
+外出先のスマホ（Android 8.0以上）から、自宅のWindows PCやLinuxサーバを停止するアプリです。
+VPN接続、SSHでの停止の合図、VPNの切断を、1つのボタンで行います。
+
+[Open SSTP Client](https://github.com/kittoku/Open-SSTP-Client) v1.10.3（MIT License）を改造した非公式のアプリで、元の作者とは関係ありません。
+
+## 使い方
+
+### 1. VPNサーバの準備
+
+停止したいPC（または同じネットワークの機器）で SoftEther VPN Server と VPN Azure を設定します。
+
+1. 停止専用の仮想HUBを作り、その中にユーザーを作ります。
+2. その仮想HUBで SecureNAT を有効にします。アドレスは自宅のネットワークと重ならないものにします（例：`192.168.230.x`）。
+3. この仮想HUBにはローカルブリッジを作りません。
+
+### 2. スマホの登録
+
+アプリの「Server Kill Switch の登録用公開鍵をコピー」を押し、コピーした文字列を停止したいサーバに送ります。
+
+- **Windows：** `windows` フォルダーをPCに保存し、`setup.cmd` を実行して貼り付けます。
+- **Linux：** 停止に使うユーザー（rootなど）の `~/.ssh/authorized_keys` に1行で書き加えます。
+
+### 3. アプリの入力
+
+必須の項目をすべて入力します。手順3の値は、Windowsでは `setup.cmd` の最後に表示されます。
+
+### 4. 接続テスト
+
+「接続テスト」を押します。初回は、表示された指紋がサーバ側のものと同じか確認します。
+成功したら「サーバを停止」とウィジェットを使えます。ウィジェットは、蓋を上にスワイプして開き、赤いボタンを押します。
+
+## 注意
+
+- 停止すると、保存していないデータは失われることがあります。
+- ルーターのポートは開けないでください。接続はVPN経由だけで行います。
+- Windowsの設定は `uninstall.cmd` で元に戻せます。Windows Proで動作を確認しています。Homeは未確認です。
+- 会社や学校が管理するPCでは使わないでください。
+
+## 開発
 
 - 追加したコード: `app/src/main/java/kittoku/osc/remote/`
 - APK: GitHub Actionsの「Build APK」の実行結果からダウンロード
-- ウィジェット: 蓋を上にスワイプして開き、赤いボタンを押すと停止。液晶風の表示に進み具合が出ます
-- ウィジェットの自動テスト: GitHub Actionsの「Test widget on emulator」を手動で実行
-- 使い方: アプリのメニュー「リモート停止」で鍵を作り、表示された行をサーバの`authorized_keys`に登録
+- 自動テスト: GitHub Actionsの「Test widget on emulator」を手動で実行
 
-以下は元のREADMEです。
+---
+
+以下は元のREADMEです（このアプリでは省いた機能の説明も含みます）。
 
 ---
 

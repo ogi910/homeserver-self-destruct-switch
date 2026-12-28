@@ -39,7 +39,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: osc-remote-stop
+          name: server-kill-switch
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14

@@ -16,7 +16,6 @@ import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kittoku.osc.R
-import kittoku.osc.activity.MainActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -31,7 +30,7 @@ import org.junit.runner.RunWith
 class RemoteWidgetTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
-    private lateinit var activity: MainActivity
+    private lateinit var activity: RemoteActivity
     private lateinit var host: AppWidgetHost
     private lateinit var view: AppWidgetHostView
 
@@ -55,8 +54,8 @@ class RemoteWidgetTest {
         shell("appwidget grantbind --package ${context.packageName} --user 0")
 
         activity = instrumentation.startActivitySync(
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ) as MainActivity
+            Intent(context, RemoteActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ) as RemoteActivity
 
         val manager = AppWidgetManager.getInstance(context)
         val provider = ComponentName(context, RemoteWidget::class.java)

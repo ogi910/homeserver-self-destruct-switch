@@ -30,7 +30,16 @@ internal enum class RemoteStage { CONNECTING_VPN, WAITING_SERVER, SENDING }
 
 internal enum class RemoteFailure { VPN, SERVER }
 
-internal class RemoteException(val failure: RemoteFailure, message: String) : Exception(message)
+internal class RemoteException(
+    val failure: RemoteFailure,
+    val guide: RemoteGuide,
+    message: String,
+) : Exception(message)
+
+private fun vpnException(message: String): RemoteException {
+    val error = SstpVpnService.lastError
+    return RemoteException(RemoteFailure.VPN, explainVpnError(error), error ?: message)
+}
 
 /** Connects the VPN, sends one command and disconnects. Shared by the screen and the widget. */
 internal class RemoteExecutor(
@@ -110,14 +119,11 @@ internal class RemoteExecutor(
     private suspend fun connectSocket(): Socket {
         val deadline = System.nanoTime() + REACH_TIMEOUT * 1_000_000
         var isWaitingServer = false
-        var failure = RemoteException(RemoteFailure.VPN, "VPNが確立しませんでした")
+        var failure: RemoteException? = null
 
         while (System.nanoTime() < deadline) {
             if (SstpVpnService.endedSessions.get() != sessionsBefore) {
-                throw RemoteException(
-                    RemoteFailure.VPN,
-                    "VPNに接続できませんでした。通知のエラーを確認してください"
-                )
+                throw vpnException("ended")
             }
 
             val network = findVpn()
@@ -130,7 +136,7 @@ internal class RemoteExecutor(
                 try {
                     return openSocket(network)
                 } catch (e: IOException) {
-                    failure = RemoteException(RemoteFailure.SERVER, "サーバに届きません（${e.message}）")
+                    failure = RemoteException(RemoteFailure.SERVER, SERVER_NOT_FOUND, e.message ?: "$e")
                 }
             }
 
@@ -138,7 +144,7 @@ internal class RemoteExecutor(
         }
 
         Log.w("RemoteStop", "Timed out: isRootStateOn=${isRootStateOn()} vpn=${findVpn()}")
-        throw failure
+        throw failure ?: vpnException("timed out")
     }
 
     private suspend fun openSocket(network: Network): Socket = withContext(Dispatchers.IO) {

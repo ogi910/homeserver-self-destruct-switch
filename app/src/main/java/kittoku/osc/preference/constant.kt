@@ -125,5 +125,3 @@ internal val DEFAULT_URI_MAP = mapOf<OscPrefKey, Uri?>(
 )
 
 
-internal const val TEMP_KEY_HEADER = "_"
-internal const val PROFILE_KEY_HEADER = "PROFILE."
