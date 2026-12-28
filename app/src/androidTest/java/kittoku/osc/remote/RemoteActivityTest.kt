@@ -92,7 +92,12 @@ class RemoteActivityTest {
     fun buttonsWorkOnlyAfterEveryRequiredSettingIsGiven() {
         launch()
         assertFalse(isReady())
-        assertTrue(text(R.id.missing).startsWith("1. 登録用公開鍵のコピー（手順1）\n2. VPNの接続先\n"))
+        assertEquals(
+            "1. このスマホをサーバに登録する：登録用公開鍵のコピー\n" +
+                    "2. VPNの設定：接続先、ユーザー名、パスワード\n" +
+                    "3. 停止するサーバの設定：IPアドレス、ユーザー名",
+            text(R.id.missing)
+        )
         shot("1_empty")
 
         val values = listOf(
@@ -122,6 +127,7 @@ class RemoteActivityTest {
 
         type(R.id.port, "70000")
         assertFalse(isReady())
+        assertEquals("3. 停止するサーバの設定：ポート番号（1～65535）", text(R.id.missing))
         type(R.id.port, "22")
         assertTrue(isReady())
     }

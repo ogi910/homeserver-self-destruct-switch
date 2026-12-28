@@ -210,7 +210,7 @@ function Show-Result([string]$Port) {
     Write-Host "`n完了しました。" -ForegroundColor Green
     Write-Host '  - スマホの公開鍵は登録済みです (.ssh フォルダーを作る必要はありません)'
     Write-Host '  - sshd は動作中で、PC の起動時に自動で始まります'
-    Write-Host "`nアプリの「手順3」に、次の内容を入力してください。"
+    Write-Host "`nアプリの「3. 停止するサーバの設定」に、次の内容を入力してください。"
     Write-Host "`nサーバのIPアドレス (今使っているネットワークのもの)"
     Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred |
         Where-Object { $_.IPAddress -notmatch '^(127|169\.254)\.' } |

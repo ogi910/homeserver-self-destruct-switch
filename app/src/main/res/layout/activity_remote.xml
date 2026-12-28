@@ -87,7 +87,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <TextView style="@style/Heading" android:text="手順1　このスマホをサーバに登録する" />
+        <TextView style="@style/Heading" android:text="@string/step_register" />
 
         <TextView
             style="@style/Hint"
@@ -107,7 +107,7 @@
             android:text="コピー済みです。同じ鍵を何度でもコピーできます。"
             android:visibility="gone" />
 
-        <TextView style="@style/Heading" android:text="手順2　VPNの設定" />
+        <TextView style="@style/Heading" android:text="@string/step_vpn" />
 
         <TextView
             style="@style/Hint"
@@ -153,7 +153,7 @@
                 android:singleLine="true" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <TextView style="@style/Heading" android:text="手順3　停止するサーバの設定" />
+        <TextView style="@style/Heading" android:text="@string/step_server" />
 
         <com.google.android.material.textfield.TextInputLayout
             style="@style/Field"

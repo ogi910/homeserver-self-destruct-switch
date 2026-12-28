@@ -179,8 +179,16 @@ class RemoteActivity : AppCompatActivity() {
         port = binding.port.text.toString(),
     )
 
-    private fun numberLines(lines: List<String>): String {
-        return lines.withIndex().joinToString("\n") { (i, line) -> "${i + 1}. $line" }
+    /** Uses the headings on the screen, so that the numbers always agree with them. */
+    private fun describe(missing: Map<SetupStep, List<String>>): String {
+        return missing.entries.joinToString("\n") { (step, names) ->
+            val heading = when (step) {
+                SetupStep.REGISTER -> R.string.step_register
+                SetupStep.VPN -> R.string.step_vpn
+                SetupStep.SERVER -> R.string.step_server
+            }
+            "${getString(heading)}：${names.joinToString("、")}"
+        }
     }
 
     /** Nothing can be sent until every required setting is given. */
@@ -191,7 +199,7 @@ class RemoteActivity : AppCompatActivity() {
         binding.stopButton.isEnabled = isReady
         binding.testButton.isEnabled = isReady
         binding.missing.visibility = if (missing.isEmpty()) View.GONE else View.VISIBLE
-        binding.missing.text = numberLines(missing)
+        binding.missing.text = describe(missing)
         binding.copied.visibility = if (settings.hasKey) View.VISIBLE else View.GONE
 
         fields.forEach { (view, _) -> view.isEnabled = !isRunning }
@@ -292,7 +300,7 @@ class RemoteActivity : AppCompatActivity() {
 
         val missing = findMissing()
         if (missing.isNotEmpty()) {
-            showResult(COLOR_FAILURE, "設定がまだ終わっていません", numberLines(missing))
+            showResult(COLOR_FAILURE, "設定がまだ終わっていません", describe(missing))
             return
         }
         currentFocus?.clearFocus()

@@ -80,7 +80,7 @@ internal fun explainSshResult(result: SshResult): RemoteGuide {
         is SshResult.NotSent -> if (result.reason.contains("auth", ignoreCase = true)) {
             RemoteGuide(
                 "サーバにログインできませんでした",
-                "「サーバのユーザー名」が正しいか、手順1の登録用公開鍵がサーバに登録されているかを確認してください。"
+                "「サーバのユーザー名」が正しいか、登録用公開鍵がサーバに登録されているかを確認してください。"
             )
         } else {
             RemoteGuide(
@@ -96,7 +96,9 @@ internal fun explainSshResult(result: SshResult): RemoteGuide {
     }
 }
 
-/** The names of required settings which are still missing or wrong. */
+internal enum class SetupStep { REGISTER, VPN, SERVER }
+
+/** The names of required settings which are still missing or wrong. Finished steps are left out. */
 internal fun findMissingSettings(
     hasKey: Boolean,
     vpnHost: String,
@@ -105,14 +107,20 @@ internal fun findMissingSettings(
     host: String,
     user: String,
     port: String,
-): List<String> {
-    return listOfNotNull(
-        "登録用公開鍵のコピー（手順1）".takeIf { !hasKey },
-        "VPNの接続先".takeIf { vpnHost.isBlank() },
-        "VPNのユーザー名".takeIf { vpnUser.isBlank() },
-        "VPNのパスワード".takeIf { vpnPassword.isEmpty() },
-        "サーバのIPアドレス".takeIf { host.isBlank() },
-        "サーバのユーザー名".takeIf { user.isBlank() },
-        "ポート番号（1～65535）".takeIf { port.trim().toIntOrNull() !in 1..65535 },
-    )
+): Map<SetupStep, List<String>> {
+    return mapOf(
+        SetupStep.REGISTER to listOfNotNull(
+            "登録用公開鍵のコピー".takeIf { !hasKey },
+        ),
+        SetupStep.VPN to listOfNotNull(
+            "接続先".takeIf { vpnHost.isBlank() },
+            "ユーザー名".takeIf { vpnUser.isBlank() },
+            "パスワード".takeIf { vpnPassword.isEmpty() },
+        ),
+        SetupStep.SERVER to listOfNotNull(
+            "IPアドレス".takeIf { host.isBlank() },
+            "ユーザー名".takeIf { user.isBlank() },
+            "ポート番号（1～65535）".takeIf { port.trim().toIntOrNull() !in 1..65535 },
+        ),
+    ).filterValues { it.isNotEmpty() }
 }
