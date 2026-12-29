@@ -18,15 +18,16 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
+    // GitHub Actions gives the key from the secrets
+    def signingKey = System.getenv("SIGNING_KEY_FILE")
+
     signingConfigs {
-        debug {
-            // GitHub Actions gives the fixed key, so that a new APK can update the installed one
-            def fixedKey = System.getenv("SIGNING_KEY_FILE")
-            if (fixedKey) {
-                storeFile file(fixedKey)
+        release {
+            if (signingKey) {
+                storeFile file(signingKey)
                 storeType "PKCS12"
                 storePassword System.getenv("SIGNING_KEY_PASSWORD")
-                keyAlias "remotestop"
+                keyAlias "serverkillswitch"
                 keyPassword System.getenv("SIGNING_KEY_PASSWORD")
             }
         }
@@ -35,7 +36,9 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingKey) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 

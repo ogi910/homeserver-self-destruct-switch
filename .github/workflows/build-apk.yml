@@ -21,25 +21,44 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Build APK
+      # The key exists only in the secrets. Without it (e.g. pull requests from forks) the build is just a check.
+      - name: Build
         env:
+          SIGNING_KEY_P12_BASE64: ${{ secrets.SIGNING_KEY_P12_BASE64 }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          if [ -f signing/remotestop.p12 ] && [ -n "$SIGNING_KEY_PASSWORD" ]; then
-            export SIGNING_KEY_FILE="$PWD/signing/remotestop.p12"
+          if [ -n "$SIGNING_KEY_P12_BASE64" ] && [ -n "$SIGNING_KEY_PASSWORD" ]; then
+            export SIGNING_KEY_FILE="$RUNNER_TEMP/signing.p12"
+            printf '%s' "$SIGNING_KEY_P12_BASE64" | base64 -d > "$SIGNING_KEY_FILE"
+            echo "SIGNED=true" >> "$GITHUB_ENV"
           else
-            echo "::warning::The signing key is not ready. This APK cannot update an installed one."
+            echo "::warning::The signing key is not registered. The APK is not signed and is not uploaded."
           fi
-          sh ./gradlew --no-daemon assembleDebug
+          sh ./gradlew --no-daemon assembleRelease
+          rm -f "$RUNNER_TEMP/signing.p12"
 
-      - name: Show the signer
+      - name: Collect the files for the release
         run: |
-          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-          "$signer" verify --print-certs app/build/outputs/apk/debug/*.apk | grep SHA-256 | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir dist
+          version=$(sed -n 's/.*versionName "\(.*\)".*/\1/p' app/build.gradle)
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          apk=$(ls app/build/outputs/apk/release/*.apk)
+          if "$tools"aapt2 dump badging "$apk" | grep -q application-debuggable; then
+            echo "::error::This APK is debuggable"; exit 1
+          fi
+          cp -r windows server-kill-switch-windows
+          rm server-kill-switch-windows/.gitattributes
+          zip -r "dist/server-kill-switch-windows-$version.zip" server-kill-switch-windows
+          if [ "$SIGNED" = true ]; then
+            "$tools"apksigner verify --print-certs "$apk" | grep SHA-256 | tee -a "$GITHUB_STEP_SUMMARY"
+            cp "$apk" "dist/server-kill-switch-$version.apk"
+          fi
+          ls -l dist
 
       - uses: actions/upload-artifact@v4
+        if: env.SIGNED == 'true'
         with:
-          name: server-kill-switch
-          path: app/build/outputs/apk/debug/*.apk
+          name: release-files
+          path: dist/*
           if-no-files-found: error
           retention-days: 14
