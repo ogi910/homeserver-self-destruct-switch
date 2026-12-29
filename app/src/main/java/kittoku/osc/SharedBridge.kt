@@ -50,7 +50,8 @@ internal enum class Where {
 internal data class ControlMessage(
     val from: Where,
     val result: Result,
-    val supplement: String? = null
+    val supplement: String? = null,
+    val detail: String? = null, // short enough to be shown on the screen
 )
 
 internal enum class Result {

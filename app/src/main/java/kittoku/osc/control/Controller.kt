@@ -256,7 +256,7 @@ internal class Controller(internal val bridge: SharedBridge) {
             }
 
             bridge.service.logWriter?.report(log)
-            bridge.service.notifyError(header)
+            bridge.service.notifyError(header, received.detail)
         }
 
         return false

@@ -32,6 +32,8 @@ import java.security.cert.CertPathValidatorException
 import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import java.text.SimpleDateFormat
+import java.util.Locale
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLContext
@@ -167,7 +169,7 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
         } catch (e: CertificateException) {
             val cause = e.cause
             if (cause is CertPathValidatorException) {
-                bridge.controlMailbox.send(ControlMessage(Where.CERT_PATH, Result.ERR_VERIFICATION_FAILED, generateCertPathLog(cause)))
+                bridge.controlMailbox.send(ControlMessage(Where.CERT_PATH, Result.ERR_VERIFICATION_FAILED, generateCertPathLog(cause), explainCertificate(cause)))
 
                 return false
             } else {
@@ -334,6 +336,18 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
         log += "[STACK TRACE]\n${exception.stackTraceToString()}"
 
         return log
+    }
+
+    /** What the server showed and why it was refused, in a few lines. */
+    private fun explainCertificate(exception: CertPathValidatorException): String {
+        val certificates = exception.certPath?.certificates.orEmpty().filterIsInstance<X509Certificate>()
+        val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+
+        return certificates.map {
+            "証明書：${it.subjectX500Principal.name}\n" +
+                "　発行元：${it.issuerX500Principal.name}\n" +
+                "　期間：${format.format(it.notBefore)} ～ ${format.format(it.notAfter)}"
+        }.plus("理由：${exception.message}").joinToString("\n")
     }
 
     internal fun getSession(): SSLSession {

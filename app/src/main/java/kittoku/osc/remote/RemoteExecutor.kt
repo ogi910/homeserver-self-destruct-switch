@@ -38,7 +38,7 @@ internal class RemoteException(
 
 private fun vpnException(message: String): RemoteException {
     val error = SstpVpnService.lastError
-    return RemoteException(RemoteFailure.VPN, explainVpnError(error), error ?: message)
+    return RemoteException(RemoteFailure.VPN, explainVpnError(error), listOfNotNull(error ?: message, SstpVpnService.lastErrorDetail).joinToString("\n"))
 }
 
 /** Connects the VPN, sends one command and disconnects. Shared by the screen and the widget. */

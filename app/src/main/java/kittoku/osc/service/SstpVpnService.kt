@@ -70,6 +70,10 @@ internal class SstpVpnService : VpnService() {
         /** Why the latest session failed. Set before the session ends. */
         @Volatile
         internal var lastError: String? = null
+
+        /** More about [lastError], or null. */
+        @Volatile
+        internal var lastErrorDetail: String? = null
     }
 
     private lateinit var prefs: SharedPreferences
@@ -98,6 +102,7 @@ internal class SstpVpnService : VpnService() {
             ACTION_VPN_CONNECT -> {
                 controller?.kill(false, null)
                 lastError = null
+                lastErrorDetail = null
 
                 beForegrounded()
                 resetReconnectionLife(prefs)
@@ -230,8 +235,9 @@ internal class SstpVpnService : VpnService() {
         }
     }
 
-    internal fun notifyError(message: String) {
-        Log.w("RemoteStop", "VPN error: $message")
+    internal fun notifyError(message: String, detail: String? = null) {
+        Log.w("RemoteStop", "VPN error: $message $detail")
+        lastErrorDetail = detail
         lastError = message
         notifyMessage(explainVpnError(message).title, NOTIFICATION_ERROR_ID, NOTIFICATION_ERROR_CHANNEL)
     }
