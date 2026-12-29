@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      probe:
+        required: false
 
 permissions:
   contents: read
@@ -18,12 +21,11 @@ jobs:
 
       - name: Temporary, how VPN Azure answers with each version of TLS
         run: |
-          h=example.vpnazure.net
-          getent hosts $h | head -2
+          h=$(jq -r '.inputs.probe' "$GITHUB_EVENT_PATH"); echo "::add-mask::$h"
           for v in tls1_2 tls1_3; do
             echo "##### $v"
             printf 'SSTP_DUPLEX_POST /sra_{BA195980-CD49-458b-9E23-C84EE0ADCD75}/ HTTP/1.1\r\nContent-Length: 18446744073709551615\r\nHost: %s\r\nSSTPCORRELATIONID: {00000000-0000-0000-0000-000000000001}\r\n\r\n' $h > req
-            (cat req; sleep 5) | timeout 15 openssl s_client -connect $h:443 -servername $h -$v -ign_eof 2>&1 | grep -vE '^[A-Za-z0-9+/=]{60,}|CERTIFICATE' | head -70 || true
+            (cat req; sleep 5) | timeout 15 openssl s_client -connect $h:443 -servername $h -$v -ign_eof 2>&1 | grep -vE '^[A-Za-z0-9+/=]{60,}|CERTIFICATE' | sed "s/$h/HOST/g" | head -70 || true
           done
 
       - uses: actions/setup-java@v4
