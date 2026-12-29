@@ -2,6 +2,11 @@ name: Test widget on emulator
 
 on:
   workflow_dispatch:
+    inputs:
+      booklet:
+        description: Only draw the screen with sample values
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ["app/**", "*.gradle", "gradle/**", ".github/*.sh", ".github/workflows/widget-test.yml"]
@@ -32,6 +37,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Run tests
+        env:
+          BOOKLET: ${{ inputs.booklet }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}

@@ -1,4 +1,18 @@
 # Runs the widget tests and prints the screenshots to the log as text.
+if [ "$BOOKLET" = true ]; then
+    sh ./gradlew --no-daemon connectedDebugAndroidTest \
+        -Pandroid.testInstrumentationRunnerArguments.class=kittoku.osc.remote.BookletPictures \
+        -Pandroid.testInstrumentationRunnerArguments.booklet=true
+    result=$?
+    mkdir -p shots
+    adb pull /data/local/tmp/ shots >/dev/null 2>&1
+    find shots -name 'booklet_*.png' | sort | while read -r file; do
+        sha256sum "$file"
+        base64 -w 4000 "$file" | awk -v name="$(basename "$file")" '{ print "BOOKLET", name, NR, $0 }'
+    done
+    exit $result
+fi
+
 bash .github/e2e-servers.sh || exit 1
 sh ./gradlew --no-daemon connectedDebugAndroidTest
 result=$?
