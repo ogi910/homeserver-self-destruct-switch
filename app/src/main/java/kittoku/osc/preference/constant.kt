@@ -96,7 +96,7 @@ internal val DEFAULT_STRING_MAP = mapOf(
     OscPrefKey.HOME_USERNAME to EMPTY_TEXT,
     OscPrefKey.HOME_PASSWORD to EMPTY_TEXT,
     OscPrefKey.HOME_STATUS to EMPTY_TEXT,
-    OscPrefKey.SSL_VERSION to "DEFAULT",
+    OscPrefKey.SSL_VERSION to "TLSv1.2", // confirmed with VPN Azure on a real phone
     OscPrefKey.SSL_CUSTOM_SNI to EMPTY_TEXT,
     OscPrefKey.PROXY_HOSTNAME to EMPTY_TEXT,
     OscPrefKey.PROXY_USERNAME to EMPTY_TEXT,

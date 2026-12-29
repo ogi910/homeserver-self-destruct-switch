@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
 import java.io.BufferedInputStream
+import java.io.EOFException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Socket
@@ -397,6 +398,7 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
                             inboundBuffer.limit(),
                             inboundBuffer.capacityAfterLimit
                         )
+                        if (readSize < 0) throw EOFException("the server closed the connection")
 
                         inboundBuffer.limit(inboundBuffer.limit() + readSize)
                     } catch (_: SocketTimeoutException) { }

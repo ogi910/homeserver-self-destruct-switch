@@ -77,9 +77,19 @@ internal class Controller(internal val bridge: SharedBridge) {
                     else -> "OSC: ERR_UNEXPECTED"
                 }
                 bridge.service.logWriter?.report(header + "\n" + throwable.stackTraceToString())
-                bridge.service.notifyError(header)
+                bridge.service.notifyError(header, explainThrowable(throwable))
             }
         }
+    }
+
+    /** What happened and where in this app, in one or two lines. */
+    private fun explainThrowable(throwable: Throwable): String {
+        val place = throwable.stackTrace.firstOrNull { it.className.startsWith("kittoku.osc") }
+
+        return listOfNotNull(
+            "${throwable.javaClass.simpleName}: ${throwable.message}",
+            place?.let { "${it.fileName}:${it.lineNumber} ${it.methodName}" },
+        ).joinToString("\n")
     }
 
     internal fun launchJobMain() {
