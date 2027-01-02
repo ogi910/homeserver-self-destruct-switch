@@ -1,0 +1,24 @@
+name: Test Ubuntu scripts
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ubuntu/**", ".github/ubuntu-test.sh", ".github/workflows/ubuntu-test.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint
+        run: shellcheck -x -P ubuntu ubuntu/*.sh
+      - name: Set up, stop and uninstall
+        run: bash .github/ubuntu-test.sh
