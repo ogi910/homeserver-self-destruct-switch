@@ -4,6 +4,7 @@ set -ex
 sudo apt-get update -q >/dev/null
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q build-essential libssl-dev libreadline-dev libncurses-dev zlib1g-dev openssh-server >/dev/null
 
+repo=$PWD
 work=$(mktemp -d)
 password=$(openssl rand -hex 12)
 address=$(hostname -I | awk '{print $1}')
@@ -44,7 +45,7 @@ sudo systemctl restart ssh
 ssh -i "$work/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "root@$address" 'wall test'
 
 # The dedicated user, as made by the script for Ubuntu
-printf 'y\n%s\n' "$(cat "$work/key.pub")" | sudo bash ubuntu/setup.sh
+printf 'y\n%s\n' "$(cat "$work/key.pub")" | sudo bash "$repo/ubuntu/setup.sh"
 
 # Emulator
 adb root
