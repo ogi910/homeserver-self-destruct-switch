@@ -91,7 +91,7 @@
 
         <TextView
             style="@style/Hint"
-            android:text="「登録用公開鍵」は、サーバがこのスマホを見分けるための文字列です。人に見られても問題ありません。\n\nボタンを押してコピーし、停止したいサーバに送って登録してください。\n・Windows：setup.cmd の画面に貼り付ける\n・Linux：authorized_keys に1行で追記する" />
+            android:text="「登録用公開鍵」は、サーバがこのスマホを見分けるための文字列です。人に見られても問題ありません。\n\nボタンを押してコピーし、停止したいサーバに送って登録してください。\n・Windows：setup.cmd の画面に貼り付ける\n・Ubuntu：setup.sh の画面に貼り付ける" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/copy_button"
@@ -171,7 +171,7 @@
         <com.google.android.material.textfield.TextInputLayout
             style="@style/Field"
             android:hint="サーバのユーザー名（必須）"
-            app:helperText="Windowsは sshstop、Linuxは root など。VPNのユーザー名とは別です。">
+            app:helperText="ふつうは sshstop（Windows、Ubuntu共通）。VPNのユーザー名とは別です。">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/user"

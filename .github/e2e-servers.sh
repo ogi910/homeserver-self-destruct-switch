@@ -43,6 +43,9 @@ sudo ssh-keygen -A
 sudo systemctl restart ssh
 ssh -i "$work/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "root@$address" 'wall test'
 
+# The dedicated user, as made by the script for Ubuntu
+printf 'y\n%s\n' "$(cat "$work/key.pub")" | sudo bash ubuntu/setup.sh
+
 # Emulator
 adb root
 sleep 3

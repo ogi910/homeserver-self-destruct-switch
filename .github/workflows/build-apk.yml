@@ -49,6 +49,10 @@ jobs:
           cp -r windows server-kill-switch-windows
           rm server-kill-switch-windows/.gitattributes
           zip -r "dist/server-kill-switch-windows-$version.zip" server-kill-switch-windows
+          # tar keeps the permissions of the scripts
+          cp -r ubuntu server-kill-switch-ubuntu
+          rm server-kill-switch-ubuntu/.gitattributes
+          tar --owner=0 --group=0 -czf "dist/server-kill-switch-ubuntu-$version.tar.gz" server-kill-switch-ubuntu
           if [ "$SIGNED" = true ]; then
             "$tools"apksigner verify --print-certs "$apk" | grep SHA-256 | tee -a "$GITHUB_STEP_SUMMARY"
             cp "$apk" "dist/server-kill-switch-$version.apk"

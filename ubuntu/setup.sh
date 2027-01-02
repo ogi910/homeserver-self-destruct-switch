@@ -1,6 +1,6 @@
 #!/bin/bash
 # スマホからこの Ubuntu を停止できるようにします。もう一度実行すると、スマホを追加できます。
-set -euo pipefail
+set -Eeuo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 if [ "$(id -u)" -ne 0 ]; then exec sudo bash "$here/setup.sh"; fi
@@ -165,15 +165,16 @@ CONFIG
     if [ "$INSTALLED_SSHD" = yes ]; then echo "SSH で接続できるユーザーを $USER_NAME だけにしました。"; fi
 }
 
-ssh_port() { /usr/sbin/sshd -T | awk '$1 == "port" { print $2; exit }'; }
+# 途中で読むのをやめると、書く側が SIGPIPE で失敗した扱いになるため、最後まで読む
+ssh_port() { /usr/sbin/sshd -T | awk '$1 == "port" && !n++ { print $2 }'; }
 
 allow_firewall() {
-    if ! command -v ufw >/dev/null || ! LC_ALL=C ufw status | grep -q '^Status: active'; then return 0; fi
+    if ! command -v ufw >/dev/null || ! LC_ALL=C ufw status | grep '^Status: active' >/dev/null; then return 0; fi
 
     step 'ファイアウォール (ufw)'
     local port device network result
     port=$(ssh_port)
-    device=$(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)
+    device=$(ip -4 route show default | awk '!n++ { for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1) }')
     while read -r network _; do
         if [[ $network != */* ]]; then continue; fi
         result=$(LC_ALL=C ufw allow proto tcp from "$network" to any port "$port")
@@ -189,7 +190,7 @@ verify() {
     step '動作の確認'
     local port address i
     port=$(ssh_port)
-    address=$(/usr/sbin/sshd -T | sed -n 's/^listenaddress //p' | grep -vF '[' | head -1 | cut -d: -f1)
+    address=$(/usr/sbin/sshd -T | awk '$1 == "listenaddress" && $2 !~ /^\[/ && !n++ { sub(/:.*/, "", $2); print $2 }')
     if [ -z "$address" ] || [ "$address" = 0.0.0.0 ]; then address=127.0.0.1; fi
 
     ssh-keygen -q -t ecdsa -N '' -C '' -f "$work/test"

@@ -1,6 +1,6 @@
 #!/bin/bash
 # setup.sh で加えた変更を元に戻します。途中で失敗しても、もう一度実行できます。
-set -euo pipefail
+set -Eeuo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 if [ "$(id -u)" -ne 0 ]; then exec sudo bash "$here/uninstall.sh"; fi

@@ -62,7 +62,7 @@ internal fun explainSshResult(result: SshResult): RemoteGuide {
     return when (result) {
         is SshResult.Completed -> RemoteGuide(
             "サーバが指示を受け付けませんでした",
-            "ログインはできましたが、サーバ側で処理できませんでした。サーバの登録（Windowsは setup.cmd）をやり直してください。"
+            "ログインはできましたが、サーバ側で処理できませんでした。サーバの登録（Windowsは setup.cmd、Ubuntuは setup.sh）をやり直してください。"
         )
 
         is SshResult.HostKeyRejected -> if (result.isChanged) {

@@ -199,5 +199,8 @@ class RemoteActivityTest {
         type(R.id.user, "root")
         assertEquals("接続テスト成功", runTest())
         shot("6_success")
+
+        type(R.id.user, "sshstop") // made by ubuntu/setup.sh
+        assertEquals("接続テスト成功", runTest())
     }
 }
